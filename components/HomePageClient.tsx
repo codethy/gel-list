@@ -106,7 +106,7 @@ function groupByCategory(sets: SetItem[]): Record<string, SetItem[]> {
 }
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
-function HomeContent() {
+function HomeContent({ initialFeaturedSets }: { initialFeaturedSets: Record<string, SetItem[]> }) {
   const searchParams = useSearchParams();
   // Set via the Navbar's search bar (pressing Enter navigates to
   // /?search=...) — reusing the same filterable grid "Filter" already uses,
@@ -125,11 +125,24 @@ function HomeContent() {
   // infinite-scrolling browse experience below.
   const isCurated = filters.subcategories.size === 0 && filters.years.size === 0 && !searchQuery;
 
-  const [sets,        setSets]        = useState<SetItem[]>([]);
+  // `filters` always starts empty, so whether the very first render is the
+  // curated view depends only on whether the URL already has ?search= on
+  // it (a search-engine crawler, or anyone else landing on "/" directly,
+  // never does) — in that common case, app/page.tsx already fetched the
+  // real featured sets server-side (see initialFeaturedSets), so the first
+  // paint can show them immediately instead of an empty loading skeleton.
+  const [sets, setSets] = useState<SetItem[]>(() =>
+    searchQuery ? [] : CATEGORY_ORDER.flatMap((catId) => initialFeaturedSets[catId] ?? [])
+  );
   const [cursor,      setCursor]      = useState<string | null>(null);
-  const [loading,     setLoading]     = useState(true);
+  const [loading,     setLoading]     = useState(() => Boolean(searchQuery));
   const [loadingMore, setLoadingMore] = useState(false);
-  const [hasMore,     setHasMore]     = useState(true);
+  const [hasMore,     setHasMore]     = useState(() => Boolean(searchQuery));
+
+  // Guards the mount effect below from re-fetching the featured sets a
+  // second time client-side when they've already been seeded from props —
+  // still lets every later filter/search change trigger a real fetch.
+  const hasMountedRef = useRef(false);
 
   const sentinelRef = useRef<HTMLDivElement>(null);
 
@@ -189,6 +202,14 @@ function HomeContent() {
 
   // ── Re-fetch whenever filters or the search query change ────────────────
   useEffect(() => {
+    // First run, curated view: the real data's already in `sets` from
+    // app/page.tsx's server-side fetch — nothing to do.
+    if (!hasMountedRef.current && isCurated) {
+      hasMountedRef.current = true;
+      return;
+    }
+    hasMountedRef.current = true;
+
     if (isCurated) {
       fetchFeatured();
     } else {
@@ -351,10 +372,10 @@ function HomeContent() {
   );
 }
 
-export default function HomePageClient() {
+export default function HomePageClient({ initialFeaturedSets }: { initialFeaturedSets: Record<string, SetItem[]> }) {
   return (
     <Suspense>
-      <HomeContent />
+      <HomeContent initialFeaturedSets={initialFeaturedSets} />
     </Suspense>
   );
 }
