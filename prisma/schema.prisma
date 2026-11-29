@@ -202,6 +202,11 @@ model CardSet {
   totalChaseCardsInSet Int @default(0)
 
   imageUrl    String?
+  // Fed into the set page's meta description/Open Graph description (see
+  // app/sets/[slug]/page.tsx) — not shown anywhere on the page itself.
+  // Auto-generated at creation time (lib/taxonomy.ts's
+  // defaultSetDescription), unlike slug this isn't permanent — an admin
+  // can freely overwrite it with something more specific later.
   description String?
 
   createdAt DateTime @default(now())

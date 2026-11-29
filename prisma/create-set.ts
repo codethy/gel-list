@@ -20,7 +20,7 @@ config();
 import { Pool }                    from "pg";
 import { PrismaPg }                from "@prisma/adapter-pg";
 import { PrismaClient, Category }  from "@prisma/client";
-import { generateUniqueSetSlug }   from "../lib/taxonomy";
+import { generateUniqueSetSlug, defaultSetDescription } from "../lib/taxonomy";
 
 // ── Safety check: make sure DATABASE_URL actually loaded ──────────────────────
 if (!process.env.DATABASE_URL) {
@@ -93,6 +93,7 @@ async function main() {
       // ✅ Do NOT provide `id` — Prisma generates the cuid() automatically
       name:                 "2026 Topps Graphite Tennis",
       slug,
+      description:          defaultSetDescription("2026 Topps Graphite Tennis"),
       year:                 2026,
       brand:                "Topps",
       category:             Category.SPORTS,  // ← see NOTE below if this errors

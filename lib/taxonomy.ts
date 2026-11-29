@@ -187,3 +187,12 @@ export async function generateUniqueSetSlug(prisma: SlugLookupClient, name: stri
   while (taken.has(`${base}-${n}`)) n++;
   return `${base}-${n}`;
 }
+
+// Default CardSet.description for a newly created set — fed into the set
+// page's meta description (app/sets/[slug]/page.tsx). Unlike slug, nothing
+// stops an admin from hand-writing a different description afterward;
+// this is just what every set gets at creation time so none ever end up
+// with no description at all.
+export function defaultSetDescription(name: string): string {
+  return `The most comprehensive checklist for ${name}, tracking all the best hits, where they were pulled, and Gels still available.`;
+}

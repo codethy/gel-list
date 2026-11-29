@@ -67,7 +67,7 @@ import * as XLSX    from "xlsx";
 import { Pool }     from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, Category, CardCategory, CardTier } from "@prisma/client";
-import { resolveSubCategory, SUBCATEGORY_TO_CATEGORY, categoryToSlug, subCategoryToSlug, generateUniqueSetSlug } from "../lib/taxonomy";
+import { resolveSubCategory, SUBCATEGORY_TO_CATEGORY, categoryToSlug, subCategoryToSlug, generateUniqueSetSlug, defaultSetDescription } from "../lib/taxonomy";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Config shape — one set.json per set, under prisma/imports/<slug>/set.json
@@ -457,6 +457,7 @@ async function main() {
       data: {
         name:                 SET_CONFIG.setName,
         slug:                 cardSetSlug,
+        description:          defaultSetDescription(SET_CONFIG.setName),
         year:                 SET_CONFIG.year,
         brand:                SET_CONFIG.brand,
         category:             SET_CONFIG.category,
