@@ -5,6 +5,7 @@
 // user's hand-picked "Favorite Gels" — see
 // components/profile/ProfileFavorites.tsx for the interactive part.
 
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
@@ -13,6 +14,14 @@ import { getProfileStats, getFavoriteGels, getAllUserGels, MAX_FAVORITE_GELS } f
 import ProfileAccountCard from "@/components/profile/ProfileAccountCard";
 import ProfileFavorites from "@/components/profile/ProfileFavorites";
 import StatBox from "@/components/profile/StatBox";
+
+// The signed-in user's own account-management page — there's nothing here
+// a search engine should index (it's not public content, and every viewer
+// sees different data), unlike the public /u/[handle] view of the same
+// profile.
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default async function ProfilePage() {
   const session = await getServerSession(authOptions);

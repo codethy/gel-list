@@ -4,6 +4,7 @@
 // /categories/[category] page — the full, infinite-scrolling list of every
 // set in that subcategory. See components/SetBrowseGrid.tsx.
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { slugToCategory, slugToSubCategory, categoryToSlug } from "@/lib/taxonomy";
@@ -11,6 +12,19 @@ import SetBrowseGrid from "@/components/SetBrowseGrid";
 
 interface PageProps {
   params: Promise<{ category: string; subcategory: string }>;
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { category: categorySlug, subcategory: subCategorySlug } = await params;
+  const parent = slugToCategory(categorySlug);
+  if (!parent) return {};
+  const child = slugToSubCategory(parent.enumValue, subCategorySlug);
+  if (!child) return {};
+
+  return {
+    title: `${child.label} Card Sets | Gel Cards`,
+    description: `Browse every ${child.label} card set on Gel Cards and track the cards you own.`,
+  };
 }
 
 export default async function SubCategoryPage({ params }: PageProps) {

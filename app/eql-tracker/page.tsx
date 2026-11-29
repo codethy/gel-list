@@ -7,9 +7,15 @@
 // aggregate attempt/success/fail stats; signed-out visitors see a
 // "Sign in to see your EQL history" prompt instead.
 
+import type { Metadata } from "next";
 import { auth } from "@/auth";
 import { listEqlSets, getUserEqlStats } from "@/lib/data/eqlTracker";
 import EqlTrackerClient from "@/components/EqlTrackerClient";
+
+export const metadata: Metadata = {
+  title: "EQL Tracker | Gel Cards",
+  description: "Track your entries across every set's EQL (limited early-access) drops, and see your attempt/success history.",
+};
 
 export default async function EqlTrackerPage() {
   const session = await auth();

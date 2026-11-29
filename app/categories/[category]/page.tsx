@@ -6,6 +6,7 @@
 // showing up to 10 sets and its own "See all" link through to
 // /categories/[category]/[subcategory] for the full list.
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { slugToCategory, categoryToSlug, subCategoryToSlug } from "@/lib/taxonomy";
@@ -15,6 +16,17 @@ import SeeAllLink from "@/components/SeeAllLink";
 
 interface PageProps {
   params: Promise<{ category: string }>;
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { category: categorySlug } = await params;
+  const parent = slugToCategory(categorySlug);
+  if (!parent) return {};
+
+  return {
+    title: `${parent.label} Card Sets | Gel Cards`,
+    description: `Browse every ${parent.label} card set on Gel Cards, organized by category, and track the cards you own.`,
+  };
 }
 
 export default async function CategoryOverviewPage({ params }: PageProps) {

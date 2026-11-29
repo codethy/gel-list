@@ -4,8 +4,14 @@
 // (components/Sidebar.tsx). Shares its Instagram/Facebook icons with the
 // Sidebar via components/SocialIcons.tsx.
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { InstagramIcon, FacebookIcon, INSTAGRAM_URL, FACEBOOK_URL } from "@/components/SocialIcons";
+
+export const metadata: Metadata = {
+  title: "Contact Us | Gel Cards",
+  description: "Get in touch with the Gel Cards team — support, bug reports, and social links.",
+};
 
 const SUPPORT_EMAIL = "support@gelcards.com";
 const REPORT_EMAIL  = "report@gelcards.com";

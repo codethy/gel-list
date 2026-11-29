@@ -3,12 +3,19 @@
 // "All Your Gels" — every gel the user owns, across every set, 6 per row
 // on larger screens (matching the Your Gels / Favorite Gels grid).
 
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { getAllUserGels } from "@/lib/data/profile";
 import AllGelsGrid from "@/components/profile/AllGelsGrid";
+
+// Signed-in-only, per-viewer data — see the identical note on
+// app/profile/page.tsx.
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 interface AllGelsPageProps {
   // "See All Your Gels" from a set's own "Your Gels" section (see

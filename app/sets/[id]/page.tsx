@@ -1,9 +1,10 @@
 // app/sets/[id]/page.tsx
 
+import type { Metadata }    from "next";
 import { notFound }         from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions }      from "@/app/api/auth/[...nextauth]/route";
-import { getSetDetail }     from "@/lib/data/sets";
+import { getSetDetail, getSetMetadata } from "@/lib/data/sets";
 import { prisma }           from "@/lib/prisma";
 import SetDetailClient      from "@/components/set-detail/SetDetailClient";
 
@@ -12,6 +13,25 @@ interface PageProps {
   // The code already correctly uses `await params` below, but without this
   // type annotation TypeScript will report an error on that await expression.
   params: Promise<{ id: string }>;
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { id } = await params;
+  const set = await getSetMetadata(id);
+  if (!set) return {};
+
+  const title = `${set.name} Checklist | Gel Cards`;
+  const description = `Browse the full checklist for ${set.name} — see every card, parallel, and print run, and track which ones you own.`;
+
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      images: set.imageUrl ? [{ url: set.imageUrl }] : undefined,
+    },
+  };
 }
 
 export default async function SetDetailPage({ params }: PageProps) {

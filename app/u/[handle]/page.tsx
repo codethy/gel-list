@@ -9,6 +9,7 @@
 // If the viewer is signed in and this handle is their own, they're sent to
 // their private /profile instead (same data, but editable).
 
+import type { Metadata } from "next";
 import { redirect, notFound } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
@@ -19,6 +20,17 @@ import StatBox from "@/components/profile/StatBox";
 
 interface PageProps {
   params: Promise<{ handle: string }>;
+}
+
+export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
+  const { handle } = await params;
+  const user = await getUserByHandle(handle);
+  if (!user) return {};
+
+  return {
+    title: `${user.name} (@${user.handle}) | Gel Cards`,
+    description: user.bio ?? `See ${user.name}'s card collection on Gel Cards.`,
+  };
 }
 
 export default async function PublicProfilePage({ params }: PageProps) {

@@ -229,6 +229,26 @@ export function revalidateSetDetailCache(setId: string): void {
   revalidateTag(setDetailTag(setId), { expire: 0 });
 }
 
+export interface SetMetadataFields {
+  name:       string;
+  year:       number;
+  brand:      string;
+  imageUrl:   string | null;
+}
+
+// A deliberately tiny, uncached query — just the handful of fields a set
+// page's <title>/description/Open Graph image need. Kept separate from
+// getCachedSetDetail (which this file's main export below wraps in
+// unstable_cache) since generateMetadata and the page component run as two
+// independent requests; this one is cheap enough (a single indexed lookup)
+// not to need caching of its own.
+export async function getSetMetadata(setId: string): Promise<SetMetadataFields | null> {
+  return prisma.cardSet.findUnique({
+    where:  { id: setId },
+    select: { name: true, year: true, brand: true, imageUrl: true },
+  });
+}
+
 type CachedChecklistRow = Omit<SetDetailData["checklistRows"][number], "isLikedByUser">;
 
 interface CachedSetDetail {
