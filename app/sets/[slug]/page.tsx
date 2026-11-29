@@ -70,7 +70,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   if (!set) return {};
 
   const title = `${set.name} Checklist | Gel Cards`;
-  const description = `Browse the full checklist for ${set.name} — see every card, parallel, and print run, and track which ones you own.`;
+  // Falls back to the old generic line for the rare set that somehow has
+  // no description (e.g. one created directly against the DB, bypassing
+  // prisma/create-set.ts / import-checklist.ts) rather than shipping an
+  // empty meta description.
+  const description = set.description
+    ?? `Browse the full checklist for ${set.name} — see every card, parallel, and print run, and track which ones you own.`;
 
   return {
     title,

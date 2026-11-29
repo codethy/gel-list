@@ -231,15 +231,16 @@ export function revalidateSetDetailCache(setId: string): void {
 }
 
 export interface SetMetadataFields {
-  id:       string;
-  slug:     string;
-  name:     string;
-  year:     number;
-  brand:    string;
-  imageUrl: string | null;
+  id:          string;
+  slug:        string;
+  name:        string;
+  year:        number;
+  brand:       string;
+  imageUrl:    string | null;
+  description: string | null;
 }
 
-const setMetadataSelect = { id: true, slug: true, name: true, year: true, brand: true, imageUrl: true } as const;
+const setMetadataSelect = { id: true, slug: true, name: true, year: true, brand: true, imageUrl: true, description: true } as const;
 
 // A deliberately tiny, uncached query — just the handful of fields a set
 // page's <title>/description/Open Graph image need. Kept separate from
