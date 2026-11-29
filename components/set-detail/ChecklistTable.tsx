@@ -632,7 +632,7 @@ function LoggedGelsModal({
                               >
                                 <Image
                                   src={gel.cardFrontImageUrl ?? gel.cardBackImageUrl!}
-                                  alt=""
+                                  alt={`${row.playerName} card photo`}
                                   width={32}
                                   height={44}
                                   className="w-8 h-11 object-cover rounded-sm border border-slate-700/50 shadow-sm hover:opacity-80 hover:border-slate-500 transition-all duration-150"

@@ -146,7 +146,7 @@ export default function SetSearchBar() {
                       {set.imageUrl ? (
                         <Image
                           src={set.imageUrl}
-                          alt=""
+                          alt={set.name}
                           width={40}
                           height={40}
                           className="w-full h-full object-cover"

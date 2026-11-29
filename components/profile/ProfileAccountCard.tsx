@@ -309,7 +309,7 @@ export default function ProfileAccountCard({
               >
                 <Image
                   src={avatarSrc}
-                  alt=""
+                  alt={`${name}'s profile picture`}
                   width={126}
                   height={126}
                   className="w-[126px] h-[126px] rounded-full border border-slate-600/50 object-cover"
@@ -539,7 +539,7 @@ export default function ProfileAccountCard({
               flow are both square; the 126px thumbnail above assumes the
               same. */}
           <div className="relative aspect-square w-full rounded-2xl border border-slate-700/60 shadow-2xl shadow-black/60 overflow-hidden">
-            <Image src={avatarSrc} alt="" fill sizes="384px" className="object-cover" />
+            <Image src={avatarSrc} alt={`${name}'s profile picture`} fill sizes="384px" className="object-cover" />
           </div>
         </div>
       </div>

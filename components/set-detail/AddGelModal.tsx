@@ -2382,7 +2382,7 @@ export default function AddGelModal({
                 <div className="flex justify-center">
                   <Image
                     src={duplicatePrompt.existingGel.cardFrontImageUrl}
-                    alt=""
+                    alt={duplicatePrompt.kind === "SELF" ? "Your other logged card photo" : `Card photo logged by ${duplicatePrompt.existingGel.loggedByName}`}
                     width={64}
                     height={88}
                     className="w-16 h-[88px] object-cover rounded-sm border border-slate-700/50"

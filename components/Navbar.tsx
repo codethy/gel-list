@@ -69,7 +69,7 @@ export default function Navbar() {
                 {session.user.profileImage ? (
                   <Image
                     src={session.user.profileImage}
-                    alt=""
+                    alt={session.user.name ? `${session.user.name}'s profile picture` : "Profile picture"}
                     width={32}
                     height={32}
                     className="w-8 h-8 rounded-full border border-zinc-700 object-cover shrink-0"
