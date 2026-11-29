@@ -96,6 +96,12 @@ export function subCategoryLabel(categoryEnumValue: string, subCategoryId: strin
   return match?.label ?? subCategoryId.replace(/_/g, " ").toUpperCase();
 }
 
+// Same fallback rationale as subCategoryLabel — a raw Category enum value
+// if, somehow, it's not one of the three parents (it always should be).
+export function categoryLabel(categoryEnumValue: string): string {
+  return TAXONOMY.find((t) => t.enumValue === categoryEnumValue)?.label ?? categoryEnumValue;
+}
+
 // Validates a subcategory value (as typed by hand into a set's config)
 // against the canonical ids above. Matching is case-insensitive so "tennis"
 // or "Tennis" are accepted, but the returned value is always the canonical
