@@ -24,6 +24,7 @@ const CATEGORY_OVERVIEW_TAG    = "category-overview";
 
 const setSelect = {
   id:              true,
+  slug:            true,
   name:            true,
   category:        true,
   subCategory:     true,

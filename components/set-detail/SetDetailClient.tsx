@@ -30,6 +30,10 @@ const YOUR_GELS_DISPLAY_LIMIT = 6;
 interface SetDetailClientProps {
   // Set metadata
   setId:                 string;
+  // The canonical human-readable URL segment (/sets/[setSlug]) — distinct
+  // from setId, which stays the real internal id everywhere else
+  // (/api/sets/[id]/... calls, foreign keys, etc).
+  setSlug:               string;
   setName:               string;
   category:              string; // "SPORTS" | "ENTERTAINMENT" | "TCG"
   subCategory:           string;
@@ -90,6 +94,7 @@ interface SetDetailClientProps {
 
 export default function SetDetailClient({
   setId,
+  setSlug,
   setName,
   category,
   subCategory,
@@ -575,7 +580,7 @@ export default function SetDetailClient({
       <SignInRequiredModal
         isOpen={signInRequiredOpen}
         onClose={() => setSignInRequiredOpen(false)}
-        callbackUrl={`/sets/${setId}`}
+        callbackUrl={`/sets/${setSlug}`}
       />
     </div>
   );

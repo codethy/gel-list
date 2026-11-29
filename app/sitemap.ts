@@ -14,7 +14,7 @@ const BASE_URL = "https://gelcards.com";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [sets, subCategoryCombos] = await Promise.all([
-    prisma.cardSet.findMany({ select: { id: true, updatedAt: true } }),
+    prisma.cardSet.findMany({ select: { slug: true, updatedAt: true } }),
     prisma.cardSet.findMany({
       select:   { category: true, subCategory: true },
       distinct: ["category", "subCategory"],
@@ -48,7 +48,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   }));
 
   const setEntries: MetadataRoute.Sitemap = sets.map((s) => ({
-    url:             `${BASE_URL}/sets/${s.id}`,
+    url:             `${BASE_URL}/sets/${s.slug}`,
     lastModified:    s.updatedAt,
     changeFrequency: "weekly",
     priority:        0.8,

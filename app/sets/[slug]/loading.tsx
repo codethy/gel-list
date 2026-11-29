@@ -1,4 +1,4 @@
-// app/sets/[id]/loading.tsx
+// app/sets/[slug]/loading.tsx
 
 export default function SetDetailLoading() {
   return (

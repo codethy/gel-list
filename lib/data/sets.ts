@@ -51,6 +51,7 @@ interface UserGelShape {
 
 export interface SetDetailData {
   setId:                string;
+  slug:                 string;
   setName:              string;
   category:             string; // "SPORTS" | "ENTERTAINMENT" | "TCG"
   subCategory:          string;
@@ -230,11 +231,15 @@ export function revalidateSetDetailCache(setId: string): void {
 }
 
 export interface SetMetadataFields {
-  name:       string;
-  year:       number;
-  brand:      string;
-  imageUrl:   string | null;
+  id:       string;
+  slug:     string;
+  name:     string;
+  year:     number;
+  brand:    string;
+  imageUrl: string | null;
 }
+
+const setMetadataSelect = { id: true, slug: true, name: true, year: true, brand: true, imageUrl: true } as const;
 
 // A deliberately tiny, uncached query — just the handful of fields a set
 // page's <title>/description/Open Graph image need. Kept separate from
@@ -242,10 +247,23 @@ export interface SetMetadataFields {
 // unstable_cache) since generateMetadata and the page component run as two
 // independent requests; this one is cheap enough (a single indexed lookup)
 // not to need caching of its own.
-export async function getSetMetadata(setId: string): Promise<SetMetadataFields | null> {
+//
+// Accepts either the set's slug (the normal case — the URL's [slug] param)
+// or its raw id, falling back to the latter so an old /sets/<id> link —
+// bookmarked, shared, or already indexed from before slugs existed — still
+// resolves instead of 404ing; the page component checks `.slug` against
+// the param it was given and redirects to the canonical URL when they
+// differ (see app/sets/[slug]/page.tsx).
+export async function getSetMetadata(slugOrId: string): Promise<SetMetadataFields | null> {
+  const bySlug = await prisma.cardSet.findUnique({
+    where:  { slug: slugOrId },
+    select: setMetadataSelect,
+  });
+  if (bySlug) return bySlug;
+
   return prisma.cardSet.findUnique({
-    where:  { id: setId },
-    select: { name: true, year: true, brand: true, imageUrl: true },
+    where:  { id: slugOrId },
+    select: setMetadataSelect,
   });
 }
 
@@ -253,6 +271,7 @@ type CachedChecklistRow = Omit<SetDetailData["checklistRows"][number], "isLikedB
 
 interface CachedSetDetail {
   setId:                string;
+  slug:                 string;
   setName:              string;
   category:             string;
   subCategory:          string;
@@ -284,6 +303,7 @@ async function getCachedSetDetail(setId: string): Promise<CachedSetDetail | null
         where:  { id: setId },
         select: {
           id:                   true,
+          slug:                 true,
           name:                 true,
           category:             true,
           subCategory:          true,
@@ -547,6 +567,7 @@ async function getCachedSetDetail(setId: string): Promise<CachedSetDetail | null
 
       return {
         setId:                cardSet.id,
+        slug:                 cardSet.slug,
         setName:              cardSet.name,
         category:             String(cardSet.category),
         subCategory:          cardSet.subCategory,
@@ -829,6 +850,7 @@ export async function getSetDetail(
 
   return {
     setId:                cached.setId,
+    slug:                 cached.slug,
     setName:              cached.setName,
     category:             cached.category,
     subCategory:          cached.subCategory,

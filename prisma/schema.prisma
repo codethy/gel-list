@@ -186,6 +186,11 @@ enum AcquisitionMethod {
 model CardSet {
   id          String   @id @default(cuid())
   name        String
+  // Human-readable /sets/[slug] URL segment — generated once from `name`
+  // at creation time (see lib/taxonomy.ts's generateUniqueSetSlug) and then
+  // permanent: editing `name` later never regenerates it, so a bookmarked,
+  // shared, or already-indexed set URL never silently breaks.
+  slug        String   @unique
   year        Int
   brand       String
   category    Category

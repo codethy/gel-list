@@ -67,7 +67,7 @@ import * as XLSX    from "xlsx";
 import { Pool }     from "pg";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, Category, CardCategory, CardTier } from "@prisma/client";
-import { resolveSubCategory, SUBCATEGORY_TO_CATEGORY, categoryToSlug, subCategoryToSlug } from "../lib/taxonomy";
+import { resolveSubCategory, SUBCATEGORY_TO_CATEGORY, categoryToSlug, subCategoryToSlug, generateUniqueSetSlug } from "../lib/taxonomy";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Config shape — one set.json per set, under prisma/imports/<slug>/set.json
@@ -452,9 +452,11 @@ async function main() {
     console.log("   Not found — this would create a new CardSet (skipped: dry run).");
   } else {
     console.log("   Not found. Creating CardSet now...");
+    const cardSetSlug = await generateUniqueSetSlug(prisma, SET_CONFIG.setName);
     cardSet = await prisma.cardSet.create({
       data: {
         name:                 SET_CONFIG.setName,
+        slug:                 cardSetSlug,
         year:                 SET_CONFIG.year,
         brand:                SET_CONFIG.brand,
         category:             SET_CONFIG.category,

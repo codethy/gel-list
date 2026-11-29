@@ -139,3 +139,45 @@ export function slugToSubCategory(
   const normalized = slug.toLowerCase();
   return parent.children.find((c) => subCategoryToSlug(c.id) === normalized) ?? null;
 }
+
+// ─── CARDSET SLUGS ────────────────────────────────────────────────────────────
+// Human-readable identifiers for a CardSet's public URL (/sets/[slug]) —
+// see the comment on CardSet.slug in schema.prisma for why these are
+// generated once at creation and never silently regenerated afterward.
+
+export function slugifySetName(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+// Minimal structural type (rather than importing PrismaClient) so this
+// works against both the app's shared singleton (lib/prisma.ts) and the
+// one-off PrismaClient instances prisma/create-set.ts and
+// prisma/import-checklist.ts construct for themselves.
+interface SlugLookupClient {
+  cardSet: {
+    findMany(args: {
+      where:  { slug: { startsWith: string } };
+      select: { slug: true };
+    }): Promise<{ slug: string | null }[]>;
+  };
+}
+
+// Appends -2, -3, ... on a collision — cheap insurance for the case where
+// two sets end up with an identical display name (none currently do, but
+// nothing stops a future one from colliding, e.g. a reissued product name).
+export async function generateUniqueSetSlug(prisma: SlugLookupClient, name: string): Promise<string> {
+  const base = slugifySetName(name) || "set";
+  const existing = await prisma.cardSet.findMany({
+    where:  { slug: { startsWith: base } },
+    select: { slug: true },
+  });
+  const taken = new Set(existing.map((s) => s.slug));
+  if (!taken.has(base)) return base;
+
+  let n = 2;
+  while (taken.has(`${base}-${n}`)) n++;
+  return `${base}-${n}`;
+}

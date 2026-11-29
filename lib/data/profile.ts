@@ -64,7 +64,7 @@ const portfolioCardSelect = {
     },
   },
   cardSet: {
-    select: { id: true, name: true },
+    select: { id: true, slug: true, name: true },
   },
 } as const;
 
@@ -78,7 +78,7 @@ async function fetchOnePortfolioCardForShape() {
   return prisma.portfolioCard.findFirstOrThrow({ select: portfolioCardSelect });
 }
 
-function shapeGelEntry(pc: PortfolioCardWithRelations): GelEntry & { cardSetId: string; setName: string } {
+function shapeGelEntry(pc: PortfolioCardWithRelations): GelEntry & { cardSetId: string; cardSetSlug: string; setName: string } {
   return {
     id:                pc.id,
     cardTemplateId:    pc.checklistCard.id,
@@ -101,6 +101,7 @@ function shapeGelEntry(pc: PortfolioCardWithRelations): GelEntry & { cardSetId: 
     productType:       pc.productType != null ? String(pc.productType) : null,
     productTypeOther:  pc.productTypeOther  ?? null,
     cardSetId:         pc.cardSetId,
+    cardSetSlug:       pc.cardSet.slug,
     setName:           pc.cardSet.name,
     cardTemplate: {
       cardNumber:    pc.checklistCard.cardNumber ?? null,
@@ -149,7 +150,7 @@ export async function getProfileStats(userId: string): Promise<ProfileStats> {
   };
 }
 
-export type FavoriteGelEntry = GelEntry & { cardSetId: string; setName: string };
+export type FavoriteGelEntry = GelEntry & { cardSetId: string; cardSetSlug: string; setName: string };
 
 export async function getFavoriteGels(userId: string): Promise<FavoriteGelEntry[]> {
   const favorites = await prisma.favoriteGel.findMany({
@@ -162,7 +163,7 @@ export async function getFavoriteGels(userId: string): Promise<FavoriteGelEntry[
 
 export const MAX_FAVORITE_GELS = 6;
 
-export type UserGelEntry = GelEntry & { cardSetId: string; setName: string };
+export type UserGelEntry = GelEntry & { cardSetId: string; cardSetSlug: string; setName: string };
 
 // Every gel the user actually owns (isInHand: true), across every set —
 // used by both the "All Your Gels" page and the Manage Favorites picker.

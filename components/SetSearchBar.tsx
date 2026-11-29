@@ -17,6 +17,7 @@ import { motion, AnimatePresence } from "framer-motion";
 
 interface SetSearchResult {
   id:       string;
+  slug:     string;
   name:     string;
   year:     number;
   imageUrl: string | null;
@@ -77,9 +78,9 @@ export default function SetSearchBar() {
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
-  function goToSet(setId: string) {
+  function goToSet(setSlug: string) {
     setIsOpen(false);
-    router.push(`/sets/${setId}`);
+    router.push(`/sets/${setSlug}`);
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
@@ -138,7 +139,7 @@ export default function SetSearchBar() {
                   <button
                     key={set.id}
                     type="button"
-                    onClick={() => goToSet(set.id)}
+                    onClick={() => goToSet(set.slug)}
                     className="w-full flex items-center gap-3 px-3 py-2 text-left hover:bg-[#222222] transition-colors duration-100 border-b border-[#222222] last:border-0"
                   >
                     <div className="w-10 h-10 rounded-md bg-[#1a1a1a] border border-[#2a2a2a] overflow-hidden shrink-0 flex items-center justify-center">

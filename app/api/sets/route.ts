@@ -73,6 +73,7 @@ export async function GET(req: NextRequest) {
         orderBy: { createdAt: "desc" },
         select: {
           id:              true,
+          slug:            true,
           name:            true,
           category:        true,
           subCategory:     true,

@@ -26,7 +26,7 @@ export default function AllGelsGrid({ gels }: { gels: UserGelEntry[] }) {
           <div key={gel.id} className="flex flex-col gap-1.5">
             <GelCard gel={gel} index={i} onOpenImage={setImageTarget} />
             <Link
-              href={`/sets/${gel.cardSetId}`}
+              href={`/sets/${gel.cardSetSlug}`}
               className="text-[11px] text-slate-500 hover:text-slate-300 truncate text-center transition-colors"
             >
               {gel.setName}

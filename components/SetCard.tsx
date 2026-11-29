@@ -12,6 +12,7 @@ import { subCategoryLabel } from "@/lib/taxonomy";
 
 export interface SetItem {
   id:                 string;
+  slug:               string;
   name:               string;
   category:           string;
   subCategory:        string;
@@ -41,7 +42,7 @@ export function SkeletonCard() {
 export function SetCard({ set, priority = false }: { set: SetItem; priority?: boolean }) {
   return (
     <Link
-      href={`/sets/${set.id}`}
+      href={`/sets/${set.slug}`}
       className="bg-[#111111] border border-[#222222] rounded-xl p-3 flex flex-col gap-3 hover:border-zinc-600 hover:bg-[#161616] transition-all duration-200 cursor-pointer group"
     >
       {/* Image */}

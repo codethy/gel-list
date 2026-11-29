@@ -20,6 +20,7 @@ config();
 import { Pool }                    from "pg";
 import { PrismaPg }                from "@prisma/adapter-pg";
 import { PrismaClient, Category }  from "@prisma/client";
+import { generateUniqueSetSlug }   from "../lib/taxonomy";
 
 // ── Safety check: make sure DATABASE_URL actually loaded ──────────────────────
 if (!process.env.DATABASE_URL) {
@@ -85,10 +86,13 @@ async function main() {
   // ── Doesn't exist yet — create it ─────────────────────────────────────────
   console.log("✨ CardSet not found. Creating it now...\n");
 
+  const slug = await generateUniqueSetSlug(prisma, "2026 Topps Graphite Tennis");
+
   const cardSet = await prisma.cardSet.create({
     data: {
       // ✅ Do NOT provide `id` — Prisma generates the cuid() automatically
       name:                 "2026 Topps Graphite Tennis",
+      slug,
       year:                 2026,
       brand:                "Topps",
       category:             Category.SPORTS,  // ← see NOTE below if this errors

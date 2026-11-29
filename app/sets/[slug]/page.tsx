@@ -1,7 +1,7 @@
-// app/sets/[id]/page.tsx
+// app/sets/[slug]/page.tsx
 
 import type { Metadata }    from "next";
-import { notFound }         from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { getServerSession } from "next-auth";
 import { authOptions }      from "@/app/api/auth/[...nextauth]/route";
 import { getSetDetail, getSetMetadata } from "@/lib/data/sets";
@@ -12,12 +12,12 @@ interface PageProps {
   // ── FIX: In Next.js 15, params is a Promise — the type must reflect this.
   // The code already correctly uses `await params` below, but without this
   // type annotation TypeScript will report an error on that await expression.
-  params: Promise<{ id: string }>;
+  params: Promise<{ slug: string }>;
 }
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const { id } = await params;
-  const set = await getSetMetadata(id);
+  const { slug } = await params;
+  const set = await getSetMetadata(slug);
   if (!set) return {};
 
   const title = `${set.name} Checklist | Gel Cards`;
@@ -36,7 +36,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function SetDetailPage({ params }: PageProps) {
 
-  // ── 1. Get the logged-in user's id (null if not logged in) ───────────────
+  // ── 1. Resolve the set from the URL ───────────────────────────────────────
+  // params must be awaited before accessing any property on it in Next.js 15.
+  // getSetMetadata accepts either the real slug or (for backward
+  // compatibility with an old bookmarked/shared/already-indexed link) the
+  // raw CardSet id — if the param doesn't match the set's actual slug,
+  // permanently redirect to the canonical URL rather than serving content
+  // at two different addresses.
+  const { slug } = await params;
+  const set = await getSetMetadata(slug);
+  if (!set) notFound();
+  if (set.slug !== slug) permanentRedirect(`/sets/${set.slug}`);
+
+  // ── 2. Get the logged-in user's id (null if not logged in) ───────────────
   // We look up by email rather than using session.user.id directly because
   // the session token may not always carry the database id reliably.
   const session = await getServerSession(authOptions);
@@ -50,15 +62,11 @@ export default async function SetDetailPage({ params }: PageProps) {
     userId = user?.id ?? null;
   }
 
-  // ── 2. Resolve the set id from the URL ───────────────────────────────────
-  // params must be awaited before accessing any property on it in Next.js 15.
-  const { id } = await params;
-
   // ── 3. Fetch all data for this page ──────────────────────────────────────
   // getSetDetail fetches the set metadata, the user's gels, the checklist
   // rows (now including cardNumber, imageUrl, status, and notes), available
   // teams for filtering, and all card templates for the Add Gel modal.
-  const data = await getSetDetail(id, userId);
+  const data = await getSetDetail(set.id, userId);
 
   // ── 4. 404 if the set doesn't exist ──────────────────────────────────────
   if (!data) notFound();
@@ -70,6 +78,7 @@ export default async function SetDetailPage({ params }: PageProps) {
   return (
     <SetDetailClient
       setId={data.setId}
+      setSlug={data.slug}
       setName={data.setName}
       category={data.category}
       subCategory={data.subCategory}
