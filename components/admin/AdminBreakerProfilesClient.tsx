@@ -9,6 +9,7 @@
 import { useState } from "react";
 import AdminBreakerProfileModal, { type BreakerProfileInput } from "./AdminBreakerProfileModal";
 import AdminBreakerBreakdownModal from "./AdminBreakerBreakdownModal";
+import AdminBreakerAddSetModal from "./AdminBreakerAddSetModal";
 import type { BreakerProfileRow } from "@/lib/data/breakerProfiles";
 
 export default function AdminBreakerProfilesClient({
@@ -21,6 +22,7 @@ export default function AdminBreakerProfilesClient({
   const [editing, setEditing] = useState<BreakerProfileRow | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [breakdownTarget, setBreakdownTarget] = useState<{ id: string; name: string } | null>(null);
+  const [addSetTarget, setAddSetTarget] = useState<{ id: string; name: string } | null>(null);
 
   const handleSubmit = async (input: BreakerProfileInput): Promise<string | void> => {
     const url    = editing ? `/api/admin/breaker-profiles/${editing.id}` : "/api/admin/breaker-profiles";
@@ -100,6 +102,12 @@ export default function AdminBreakerProfilesClient({
                 <td className="px-4 py-3 text-right">
                   <div className="flex justify-end items-center gap-2">
                     <button
+                      onClick={() => setAddSetTarget({ id: p.id, name: p.name })}
+                      className="px-3 py-1.5 rounded-lg border border-slate-700/50 text-xs text-slate-300 hover:bg-slate-800/60 transition-colors"
+                    >
+                      Add Set
+                    </button>
+                    <button
                       onClick={() => { setEditing(p); setModalOpen(true); }}
                       className="px-3 py-1.5 rounded-lg border border-slate-700/50 text-xs text-slate-300 hover:bg-slate-800/60 transition-colors"
                     >
@@ -137,6 +145,11 @@ export default function AdminBreakerProfilesClient({
       <AdminBreakerBreakdownModal
         breaker={breakdownTarget}
         onClose={() => setBreakdownTarget(null)}
+      />
+
+      <AdminBreakerAddSetModal
+        breaker={addSetTarget}
+        onClose={() => setAddSetTarget(null)}
       />
     </div>
   );
