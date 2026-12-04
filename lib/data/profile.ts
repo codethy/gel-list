@@ -178,3 +178,33 @@ export async function getAllUserGels(userId: string, setId?: string): Promise<Us
   });
   return cards.map(shapeGelEntry);
 }
+
+export const ALL_GELS_PAGE_SIZE = 18;
+
+// Paginated counterpart to getAllUserGels — used by /profile/gels' own
+// grid (both the "All Your Gels" and the per-set "Your Gels" views), which
+// loads ALL_GELS_PAGE_SIZE at a time via "See More" rather than the full
+// list. getAllUserGels itself stays unpaginated — it also backs the Manage
+// Favorites picker's search pool, which needs every gel at once.
+export async function getAllUserGelsPage(
+  userId: string,
+  opts: { setId?: string; cursor?: string; limit?: number } = {}
+): Promise<{ gels: UserGelEntry[]; nextCursor: string | null; totalCount: number }> {
+  const limit = opts.limit ?? ALL_GELS_PAGE_SIZE;
+  const where = { userId, isInHand: true, ...(opts.setId ? { cardSetId: opts.setId } : {}) };
+
+  const [cards, totalCount] = await Promise.all([
+    prisma.portfolioCard.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take:    limit,
+      ...(opts.cursor ? { skip: 1, cursor: { id: opts.cursor } } : {}),
+      select:  portfolioCardSelect,
+    }),
+    prisma.portfolioCard.count({ where }),
+  ]);
+
+  const nextCursor = cards.length === limit ? cards[cards.length - 1].id : null;
+
+  return { gels: cards.map(shapeGelEntry), nextCursor, totalCount };
+}

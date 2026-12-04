@@ -4,11 +4,12 @@
 // on larger screens (matching the Your Gels / Favorite Gels grid).
 
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import { redirect, notFound } from "next/navigation";
 import Link from "next/link";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/app/api/auth/[...nextauth]/route";
-import { getAllUserGels } from "@/lib/data/profile";
+import { getAllUserGelsPage } from "@/lib/data/profile";
+import { prisma } from "@/lib/prisma";
 import AllGelsGrid from "@/components/profile/AllGelsGrid";
 
 // Signed-in-only, per-viewer data — see the identical note on
@@ -31,15 +32,23 @@ export default async function AllGelsPage({ searchParams }: AllGelsPageProps) {
   }
 
   const { setId } = await searchParams;
-  const gels = await getAllUserGels(session.user.id, setId);
-  const setName = setId ? gels[0]?.setName : null;
+
+  // Resolved directly from the set, not from the first page's gels — stays
+  // correct even if that set happens to have zero of this user's gels on
+  // it (e.g. deleted after the "See All Your Gels" link was clicked).
+  const cardSet = setId
+    ? await prisma.cardSet.findUnique({ where: { id: setId }, select: { slug: true, name: true } })
+    : null;
+  if (setId && !cardSet) notFound();
+
+  const { gels, nextCursor, totalCount } = await getAllUserGelsPage(session.user.id, { setId, limit: 18 });
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
         <div className="flex items-center gap-4">
           <Link
-            href="/profile"
+            href={cardSet ? `/sets/${cardSet.slug}` : "/profile"}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-700/50 text-sm text-slate-300 hover:bg-slate-800/60 transition-colors"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -53,8 +62,8 @@ export default async function AllGelsPage({ searchParams }: AllGelsPageProps) {
             </h1>
             <p className="text-sm text-slate-400">
               {setId
-                ? `${gels.length} gel${gels.length === 1 ? "" : "s"} logged${setName ? ` in ${setName}` : ""}`
-                : `${gels.length} gel${gels.length === 1 ? "" : "s"} logged across every set`}
+                ? `${totalCount} gel${totalCount === 1 ? "" : "s"} logged${cardSet ? ` in ${cardSet.name}` : ""}`
+                : `${totalCount} gel${totalCount === 1 ? "" : "s"} logged across every set`}
             </p>
           </div>
           {setId && (
@@ -67,7 +76,7 @@ export default async function AllGelsPage({ searchParams }: AllGelsPageProps) {
           )}
         </div>
 
-        <AllGelsGrid gels={gels} />
+        <AllGelsGrid initialGels={gels} initialNextCursor={nextCursor} setId={setId} />
       </div>
     </div>
   );

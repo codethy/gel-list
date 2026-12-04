@@ -155,6 +155,8 @@ export default async function SetDetailPage({ params }: PageProps) {
         totalCardsInSet={data.totalCardsInSet}
         chasesPulledInSet={data.chasesPulledInSet}
         totalChaseCardsInSet={data.totalChaseCardsInSet}
+        hasOneOfOneInSet={data.hasOneOfOneInSet}
+        oneOfOneFoundInSet={data.oneOfOneFoundInSet}
         imageUrl={data.imageUrl}
         initialGels={data.userGels}
         initialYourGelsPinnedIds={data.yourGelsPinnedIds}

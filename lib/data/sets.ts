@@ -49,6 +49,46 @@ interface UserGelShape {
   };
 }
 
+// Shape of a gel entry that carries who logged it — used by both
+// "Recent Pulls" (below) and getOneOfOneGelsForSet's paginated list, since
+// both are cross-user feeds rather than the viewer's own collection.
+export interface PulledGelShape {
+  id:                string;
+  cardTemplateId:    string;
+  isInHand:          boolean;
+  isVerified:        boolean;
+  duplicateFlag:     "NONE" | "PENDING" | "VERIFIED_DUPLICATE" | "CLAIMING";
+  acquisitionMethod: string | null;
+  serialNumber:      number | null;
+  hitYear:           number | null;
+  hitMonth:          number | null;
+  hitCity:           string | null;
+  hitCountry:        string | null;
+  cardFrontImageUrl: string | null;
+  cardBackImageUrl:  string | null;
+  seller:            string | null;
+  purchaseLocation:  string | null;
+  breakerName:       string | null;
+  influencerHandle:  string | null;
+  notes:             string | null;
+  productType:       string | null;
+  productTypeOther:  string | null;
+  loggedByName:      string;
+  loggedByHandle:    string | null;
+  // The logging user's own id — drives CardImageModal's "..." menu's
+  // owner-exclusion gating (hidden for the viewer's own gel).
+  userId:            string;
+  cardTemplate: {
+    playerName:    string;
+    cardType:      string;
+    cardTier:      string;
+    parallelType:  string | null;
+    printRun:      number | null;
+    variationName: string | null;
+    team:          string | null;
+  };
+}
+
 export interface SetDetailData {
   setId:                string;
   slug:                 string;
@@ -65,6 +105,15 @@ export interface SetDetailData {
   // userGels.length, which is just the current viewer's own collection.
   chasesPulledInSet:    number;
   totalChaseCardsInSet: number | null;
+  // Whether this set's checklist has at least one ONE_OF_ONE-tier card —
+  // controls whether the "One of Ones Found" stat pill shows at all (see
+  // SetHeader.tsx). Distinct from oneOfOneFoundInSet below: a set can have
+  // 1/1 cards defined but none logged yet.
+  hasOneOfOneInSet:     boolean;
+  // Every confirmed-real logged copy of a ONE_OF_ONE-tier card in this set,
+  // across ALL users — same "in-hand always counts, a sighting only once
+  // verified" rule as chasesPulledInSet above.
+  oneOfOneFoundInSet:   number;
   imageUrl:             string | null;
 
   // The full set of the viewer's own gels for this set — used as the
@@ -81,42 +130,7 @@ export interface SetDetailData {
   // Most recently logged gels across every user for this set — shown in
   // the "Recent Pulls" feed above "Your Gels". Same shape as userGels plus
   // who logged it.
-  recentPulls: {
-    id:                string;
-    cardTemplateId:    string;
-    isInHand:          boolean;
-    isVerified:        boolean;
-    duplicateFlag:     "NONE" | "PENDING" | "VERIFIED_DUPLICATE" | "CLAIMING";
-    acquisitionMethod: string | null;
-    serialNumber:      number | null;
-    hitYear:           number | null;
-    hitMonth:          number | null;
-    hitCity:           string | null;
-    hitCountry:        string | null;
-    cardFrontImageUrl: string | null;
-    cardBackImageUrl:  string | null;
-    seller:            string | null;
-    purchaseLocation:  string | null;
-    breakerName:       string | null;
-    influencerHandle:  string | null;
-    notes:             string | null;
-    productType:       string | null;
-    productTypeOther:  string | null;
-    loggedByName:      string;
-    loggedByHandle:    string | null;
-    // The logging user's own id — drives CardImageModal's "..." menu's
-    // owner-exclusion gating (hidden for the viewer's own gel).
-    userId:            string;
-    cardTemplate: {
-      playerName:    string;
-      cardType:      string;
-      cardTier:      string;
-      parallelType:  string | null;
-      printRun:      number | null;
-      variationName: string | null;
-      team:          string | null;
-    };
-  }[];
+  recentPulls: PulledGelShape[];
 
   checklistRows: {
     id:            string;
@@ -282,6 +296,8 @@ interface CachedSetDetail {
   totalPrintRunInSet:   number;
   chasesPulledInSet:    number;
   totalChaseCardsInSet: number | null;
+  hasOneOfOneInSet:     boolean;
+  oneOfOneFoundInSet:   number;
   imageUrl:             string | null;
   checklistRows:        CachedChecklistRow[];
   checklistMeta:        SetDetailData["checklistMeta"];
@@ -405,6 +421,7 @@ async function getCachedSetDetail(setId: string): Promise<CachedSetDetail | null
         printRunSum,
         unlimitedPrintRunCount,
         chasesPulledInSet,
+        oneOfOneFoundInSet,
         setProducts,
         purchaseLocations,
         breakers,
@@ -475,6 +492,19 @@ async function getCachedSetDetail(setId: string): Promise<CachedSetDetail | null
         prisma.portfolioCard.count({
           where: {
             cardSetId: setId,
+            OR: [
+              { isInHand: true },
+              { isInHand: false, isVerified: true },
+            ],
+          },
+        }),
+
+        // "One of Ones Found" — same confirmed-real rule as Chases Pulled
+        // above, narrowed to gels logged against a ONE_OF_ONE-tier card.
+        prisma.portfolioCard.count({
+          where: {
+            cardSetId: setId,
+            checklistCard: { cardTier: "ONE_OF_ONE" },
             OR: [
               { isInHand: true },
               { isInHand: false, isVerified: true },
@@ -578,6 +608,8 @@ async function getCachedSetDetail(setId: string): Promise<CachedSetDetail | null
         totalPrintRunInSet,
         chasesPulledInSet,
         totalChaseCardsInSet: cardSet.totalChaseCardsInSet ?? null,
+        hasOneOfOneInSet:     availableTiers.includes("ONE_OF_ONE"),
+        oneOfOneFoundInSet,
         imageUrl:             cardSet.imageUrl             ?? null,
         checklistRows,
         checklistMeta: {
@@ -861,6 +893,8 @@ export async function getSetDetail(
     totalPrintRunInSet:   cached.totalPrintRunInSet,
     chasesPulledInSet:    cached.chasesPulledInSet,
     totalChaseCardsInSet: cached.totalChaseCardsInSet,
+    hasOneOfOneInSet:     cached.hasOneOfOneInSet,
+    oneOfOneFoundInSet:   cached.oneOfOneFoundInSet,
     imageUrl:             cached.imageUrl,
     userGels,
     yourGelsPinnedIds,
@@ -881,4 +915,114 @@ export async function getSetDetail(
     userLastSightingYear:    userSightingDefaults.lastSightingYear,
     userLastSightingCountry: userSightingDefaults.lastSightingCountry,
   };
+}
+
+// ─── ONE OF ONES FOUND ────────────────────────────────────────────────────────
+// Paginated, cross-user list backing the "One of Ones Found" stat pill's
+// "See All" page (app/sets/[slug]/one-of-one/page.tsx) — every confirmed-
+// real logged copy of a ONE_OF_ONE-tier card in this set, same "in-hand
+// always counts, a sighting only once verified" rule as oneOfOneFoundInSet.
+// Deliberately uncached (like recentPulls above) — a fresh 1/1 pull should
+// show up here immediately, and this is only ever fetched a page at a time.
+
+const ONE_OF_ONE_PAGE_SIZE = 18;
+
+export async function getOneOfOneGelsForSet(
+  setId:  string,
+  opts:   { cursor?: string; limit?: number } = {}
+): Promise<{ gels: PulledGelShape[]; nextCursor: string | null; totalCount: number }> {
+  const limit = opts.limit ?? ONE_OF_ONE_PAGE_SIZE;
+
+  const where = {
+    cardSetId: setId,
+    checklistCard: { cardTier: "ONE_OF_ONE" as const },
+    OR: [
+      { isInHand: true },
+      { isInHand: false, isVerified: true },
+    ],
+  };
+
+  const [rows, totalCount] = await Promise.all([
+    prisma.portfolioCard.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      take:    limit,
+      ...(opts.cursor ? { skip: 1, cursor: { id: opts.cursor } } : {}),
+      select: {
+        id:                true,
+        isInHand:          true,
+        isVerified:        true,
+        duplicateFlag:     true,
+        acquisitionMethod: true,
+        serialNumber:      true,
+        hitYear:           true,
+        hitMonth:          true,
+        hitCity:           true,
+        hitCountry:        true,
+        cardFrontImageUrl: true,
+        cardBackImageUrl:  true,
+        seller:            true,
+        purchaseLocation:  true,
+        breakerName:       true,
+        influencerHandle:  true,
+        notes:             true,
+        productType:       true,
+        productTypeOther:  true,
+        userId:            true,
+        user: { select: { name: true, username: true, handle: true } },
+        checklistCard: {
+          select: {
+            id:            true,
+            playerName:    true,
+            cardCategory:  true,
+            cardTier:      true,
+            parallel:      true,
+            printRun:      true,
+            variationName: true,
+            team:          true,
+          },
+        },
+      },
+    }),
+    prisma.portfolioCard.count({ where }),
+  ]);
+
+  const gels: PulledGelShape[] = rows.map((pc) => ({
+    id:                pc.id,
+    cardTemplateId:    pc.checklistCard.id,
+    isInHand:          pc.isInHand,
+    isVerified:        pc.isVerified,
+    duplicateFlag:     pc.duplicateFlag as "NONE" | "PENDING" | "VERIFIED_DUPLICATE" | "CLAIMING",
+    acquisitionMethod: pc.acquisitionMethod != null ? String(pc.acquisitionMethod) : null,
+    serialNumber:      pc.serialNumber      ?? null,
+    hitYear:           pc.hitYear           ?? null,
+    hitMonth:          pc.hitMonth          ?? null,
+    hitCity:           pc.hitCity           ?? null,
+    hitCountry:        pc.hitCountry        ?? null,
+    cardFrontImageUrl: pc.cardFrontImageUrl ?? null,
+    cardBackImageUrl:  pc.cardBackImageUrl  ?? null,
+    seller:            pc.seller            ?? null,
+    purchaseLocation:  pc.purchaseLocation  ?? null,
+    breakerName:       pc.breakerName        ?? null,
+    influencerHandle:  pc.influencerHandle   ?? null,
+    notes:             pc.notes             ?? null,
+    productType:       pc.productType != null ? String(pc.productType) : null,
+    productTypeOther:  pc.productTypeOther  ?? null,
+    loggedByName:      pc.user.name ?? pc.user.username ?? "A user",
+    loggedByHandle:    pc.user.handle ?? null,
+    userId:            pc.userId,
+    cardTemplate: {
+      playerName:    pc.checklistCard.playerName,
+      cardType:      String(pc.checklistCard.cardCategory),
+      cardTier:      String(pc.checklistCard.cardTier),
+      parallelType:  pc.checklistCard.parallel ?? null,
+      printRun:      pc.checklistCard.printRun ?? null,
+      variationName: pc.checklistCard.variationName ?? null,
+      team:          pc.checklistCard.team     ?? null,
+    },
+  }));
+
+  const nextCursor = rows.length === limit ? rows[rows.length - 1].id : null;
+
+  return { gels, nextCursor, totalCount };
 }

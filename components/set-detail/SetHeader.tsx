@@ -4,6 +4,7 @@
 
 import { motion } from "framer-motion";
 import Image from "next/image";
+import Link from "next/link";
 import { subCategoryLabel } from "@/lib/taxonomy";
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
@@ -22,6 +23,11 @@ interface SetHeaderProps {
   totalChaseCardsInSet?: number | null;
   userGelCount: number;  // how many cards this user has gelled
   chasesPulled: number;  // set-wide: every confirmed-real pulled copy, across all users
+  // Only shown when the set's checklist has at least one ONE_OF_ONE-tier
+  // card — see hasOneOfOneInSet in lib/data/sets.ts.
+  hasOneOfOneInSet: boolean;
+  oneOfOneFound: number; // set-wide: same confirmed-real rule as chasesPulled
+  setSlug: string; // for the "See All" link to /sets/[setSlug]/one-of-one
   setImageUrl?: string | null;
 
   // "X Packs/Boxes Opened" box + its two linked popups — see
@@ -85,6 +91,28 @@ function StatPill({ label, value }: { label: string; value: string | number }) {
   );
 }
 
+// Same shape as StatPill, plus a "See All" link to this set's "One of Ones
+// Found" page — the only stat pill with a link inside it, since it's the
+// only one with a dedicated page of its own to see every logged copy.
+function OneOfOneStatPill({ value, href }: { value: number; href: string }) {
+  return (
+    <div className="flex flex-col items-center gap-0.5 px-4 py-2.5 rounded-xl bg-slate-800/60 border border-slate-700/50 min-w-[80px]">
+      <span className="text-lg font-bold text-white tabular-nums">
+        {value.toLocaleString()}
+      </span>
+      <span className="text-[11px] text-slate-400 uppercase tracking-wider font-medium whitespace-nowrap">
+        One of Ones Found
+      </span>
+      <Link
+        href={href}
+        className="text-[11px] font-medium text-blue-400 hover:text-blue-300 hover:underline underline-offset-2 transition-colors"
+      >
+        See All
+      </Link>
+    </div>
+  );
+}
+
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
 
 export default function SetHeader({
@@ -98,6 +126,9 @@ export default function SetHeader({
   totalChaseCardsInSet,
   userGelCount,
   chasesPulled,
+  hasOneOfOneInSet,
+  oneOfOneFound,
+  setSlug,
   setImageUrl,
   packsOpenedValue,
   packsOpenedLabel,
@@ -140,6 +171,9 @@ export default function SetHeader({
             <div className="flex gap-2 mb-6 overflow-x-auto sm:flex-wrap sm:overflow-visible">
               <StatPill label={chasesInSetLabel} value={chasesInSetValue} />
               <StatPill label="Chases Pulled" value={chasesPulled} />
+              {hasOneOfOneInSet && (
+                <OneOfOneStatPill value={oneOfOneFound} href={`/sets/${setSlug}/one-of-one`} />
+              )}
               <StatPill label="Your Gels" value={userGelCount} />
             </div>
 

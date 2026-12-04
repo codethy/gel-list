@@ -71,11 +71,15 @@ export default async function PublicProfilePage({ params }: PageProps) {
             editable={false}
           />
 
+          {/* "Total Contributions" is private — own gels plus every
+              "someone else's gel" report, verified or not, is only
+              meaningful (and only shown) to the user themselves on
+              /profile; this page is always someone else's (the handle ===
+              viewer's-own case redirects to /profile above). */}
           <div className="flex flex-col gap-3 w-full sm:w-[240px]">
             <StatBox className="flex-1" label="Sets Opened" value={stats.setsOpened} />
             <StatBox className="flex-1" label="Packs Opened" value={stats.packsOpened} />
             <StatBox className="flex-1" label="Total Gels" value={stats.totalGels} />
-            <StatBox className="flex-1" label="Total Contributions" value={stats.totalContributions} />
           </div>
         </div>
 

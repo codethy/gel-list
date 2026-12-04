@@ -47,6 +47,8 @@ interface SetDetailClientProps {
   totalCardsInSet:       number;
   chasesPulledInSet:     number;
   totalChaseCardsInSet?: number | null;
+  hasOneOfOneInSet:      boolean;
+  oneOfOneFoundInSet:    number;
   imageUrl?:             string | null;
 
   // User's gels for this set
@@ -104,6 +106,8 @@ export default function SetDetailClient({
   totalCardsInSet,
   chasesPulledInSet,
   totalChaseCardsInSet,
+  hasOneOfOneInSet,
+  oneOfOneFoundInSet,
   imageUrl,
   initialGels,
   initialYourGelsPinnedIds,
@@ -163,6 +167,10 @@ export default function SetDetailClient({
   // time (it counts immediately); a "someone else's gel" report doesn't
   // count until the developer verifies it, which happens outside this page.
   const [chasesPulled, setChasesPulled] = useState(chasesPulledInSet);
+  // Same set-wide, confirmed-real-counting rule as chasesPulled above,
+  // narrowed to gels logged against a ONE_OF_ONE-tier card — see
+  // oneOfOneFoundInSet's definition in lib/data/sets.ts.
+  const [oneOfOneFound, setOneOfOneFound] = useState(oneOfOneFoundInSet);
 
   // ── Checklist state ────────────────────────────────────────────────────────
   const [rows, setRows]                         = useState<ChecklistRow[]>(initialRows);
@@ -331,6 +339,17 @@ export default function SetDetailClient({
         setChasesPulled((prev) => Math.max(0, prev - 1));
       }
 
+      // Same transition check as Chases Pulled above, narrowed to a
+      // ONE_OF_ONE-tier card — covers the rare edit that reassigns which
+      // card a gel points to, not just a fresh create.
+      const wasOneOfOne = wasAlreadyCounted && !isCreate && editingGel.cardTemplate.cardTier === "ONE_OF_ONE";
+      const isOneOfOne = isNowCounted && gel.cardTemplate.cardTier === "ONE_OF_ONE";
+      if (isOneOfOne && !wasOneOfOne) {
+        setOneOfOneFound((prev) => prev + 1);
+      } else if (!isOneOfOne && wasOneOfOne) {
+        setOneOfOneFound((prev) => Math.max(0, prev - 1));
+      }
+
       // "Recent Pulls" is a live feed across every user, both own gels and
       // "someone else's gel" reports (see lib/data/sets.ts) — a freshly
       // created gel is, by definition, now the most recent, so it goes
@@ -400,6 +419,9 @@ export default function SetDetailClient({
       setRecentPulls((prev) => prev.filter((g) => g.id !== gelId));
       if (wasCounted) {
         setChasesPulled((prev) => Math.max(0, prev - 1));
+        if (target?.cardTemplate.cardTier === "ONE_OF_ONE") {
+          setOneOfOneFound((prev) => Math.max(0, prev - 1));
+        }
       }
     },
     [setId, gels, recentPulls]
@@ -483,6 +505,9 @@ export default function SetDetailClient({
           totalChaseCardsInSet={totalChaseCardsInSet}
           userGelCount={userGelCount}
           chasesPulled={chasesPulled}
+          hasOneOfOneInSet={hasOneOfOneInSet}
+          oneOfOneFound={oneOfOneFound}
+          setSlug={setSlug}
           setImageUrl={imageUrl}
           packsOpenedValue={packsOpened.totalPacksOpened}
           packsOpenedLabel={packsOpened.label}
