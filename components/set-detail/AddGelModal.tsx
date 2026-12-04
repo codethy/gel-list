@@ -172,9 +172,6 @@ interface FormState {
   // dropdown of an existing BreakerProfile (see BreakerSearch) — "" means
   // no profile link, even if the typed text happens to match one's name.
   breakerProfileId: string;
-  // Only meaningful when acquisitionMethod is "INFLUENCER" — same shared-
-  // across-the-batch scope as breakerName.
-  influencerHandle: string;
   notes: string;
 }
 
@@ -193,7 +190,6 @@ const EMPTY_FORM: FormState = {
   purchaseLocation:  "",
   breakerName:       "",
   breakerProfileId:  "",
-  influencerHandle:  "",
   notes:             "",
 };
 
@@ -793,7 +789,7 @@ function MultiCardBlock({
         <Label>
           {!isOther
             ? "Notes"
-            : acquisitionMethod === "BREAKER" || acquisitionMethod === "INFLUENCER"
+            : acquisitionMethod === "BREAKER"
             ? "Notes (any additional information)"
             : "Notes (e.g. eBay seller name, @username on Instagram...) *"}
         </Label>
@@ -906,8 +902,8 @@ export default function AddGelModal({
   // "Where did you buy the product?" (own gel) / "Where did they buy the
   // product?" (someone else's gel) — own-gel only for "Pulled"; for someone
   // else's gel, only when the source itself doesn't already say where
-  // (Social Media or Other — Breaker/eBay/Marketing Promotion/Influencer
-  // already answer "where" implicitly). Shared by both render blocks and
+  // (Social Media or Other — Breaker/eBay/Marketing Promotion already
+  // answer "where" implicitly). Shared by both render blocks and
   // buildBody/handleMultiSubmit below.
   const purchaseLocationApplies =
     (!isOther && form.acquisitionMethod === "PULLED") ||
@@ -960,7 +956,6 @@ export default function AddGelModal({
         purchaseLocation:  editingGel.purchaseLocation   ?? "",
         breakerName:       editingGel.breakerName         ?? "",
         breakerProfileId:  editingGel.breakerProfileId    ?? "",
-        influencerHandle:  editingGel.influencerHandle    ?? "",
         notes:             editingGel.notes               ?? "",
       };
       // GelEntry.cardTemplate has no cardNumber (it's locked anyway, so the
@@ -1166,7 +1161,6 @@ export default function AddGelModal({
       purchaseLocation:  purchaseLocationApplies ? (form.purchaseLocation || null) : null,
       breakerName:       form.acquisitionMethod === "BREAKER" ? (form.breakerName || null) : null,
       breakerProfileId:  form.acquisitionMethod === "BREAKER" ? (form.breakerProfileId || null) : null,
-      influencerHandle:  form.acquisitionMethod === "INFLUENCER" ? (form.influencerHandle || null) : null,
       notes:             form.notes  || null,
       ...extra,
     };
@@ -1197,12 +1191,7 @@ export default function AddGelModal({
       return;
     }
 
-    if (form.acquisitionMethod === "INFLUENCER" && !form.influencerHandle.trim()) {
-      setError("Please fill in the influencer's handle.");
-      return;
-    }
-
-    if (isOther && form.acquisitionMethod !== "BREAKER" && form.acquisitionMethod !== "INFLUENCER" && !form.notes.trim()) {
+    if (isOther && form.acquisitionMethod !== "BREAKER" && !form.notes.trim()) {
       setError("Please fill in the notes.");
       return;
     }
@@ -1340,7 +1329,6 @@ export default function AddGelModal({
       purchaseLocation:  form.acquisitionMethod === "PULLED" ? (form.purchaseLocation || null) : null,
       breakerName:       form.acquisitionMethod === "BREAKER" ? (form.breakerName || null) : null,
       breakerProfileId:  form.acquisitionMethod === "BREAKER" ? (form.breakerProfileId || null) : null,
-      influencerHandle:  form.acquisitionMethod === "INFLUENCER" ? (form.influencerHandle || null) : null,
       notes:             form.notes  || null,
     };
   }
@@ -1398,11 +1386,6 @@ export default function AddGelModal({
       return;
     }
 
-    if (form.acquisitionMethod === "INFLUENCER" && !form.influencerHandle.trim()) {
-      setError("Please fill in the influencer's handle.");
-      return;
-    }
-
     if (productRequired && !form.productOptionId) {
       setError("Please select which product these cards came from.");
       return;
@@ -1422,7 +1405,7 @@ export default function AddGelModal({
         setError(`Entry #${i + 1}: this card is numbered — please fill in the serial number.`);
         return;
       }
-      if (isOther && form.acquisitionMethod !== "BREAKER" && form.acquisitionMethod !== "INFLUENCER" && !c.notes.trim()) {
+      if (isOther && form.acquisitionMethod !== "BREAKER" && !c.notes.trim()) {
         setError(`Entry #${i + 1}: please fill in the notes.`);
         return;
       }
@@ -1450,7 +1433,6 @@ export default function AddGelModal({
           purchaseLocation: purchaseLocationApplies ? (form.purchaseLocation || null) : null,
           breakerName: form.acquisitionMethod === "BREAKER" ? (form.breakerName || null) : null,
           breakerProfileId: form.acquisitionMethod === "BREAKER" ? (form.breakerProfileId || null) : null,
-          influencerHandle: form.acquisitionMethod === "INFLUENCER" ? (form.influencerHandle || null) : null,
           cards: multiCards.map((c) => ({
             cardTemplateId:    c.checklistCardId,
             serialNumber:      c.serialNumber ? parseInt(c.serialNumber) : null,
@@ -1486,14 +1468,13 @@ export default function AddGelModal({
   const canSubmitMulti =
     Boolean(form.acquisitionMethod) &&
     (form.acquisitionMethod !== "BREAKER" || form.breakerName.trim()) &&
-    (form.acquisitionMethod !== "INFLUENCER" || form.influencerHandle.trim()) &&
     (!productRequired || Boolean(form.productOptionId)) &&
     multiCards.length > 0 &&
     multiCards.every((c) =>
       c.checklistCardId &&
       c.cardFrontImageUrl &&
       (category === "TCG" || c.selectedCardOption?.cardTier !== "NUMBERED" || c.serialNumber) &&
-      (!isOther || form.acquisitionMethod === "BREAKER" || form.acquisitionMethod === "INFLUENCER" || c.notes.trim())
+      (!isOther || form.acquisitionMethod === "BREAKER" || c.notes.trim())
     );
 
   return (
@@ -1831,7 +1812,6 @@ export default function AddGelModal({
                           <option value="EBAY" className="bg-slate-900">eBay</option>
                           <option value="MARKETING_PROMOTION" className="bg-slate-900">Marketing Promotion</option>
                           <option value="SOCIAL_MEDIA" className="bg-slate-900">Social Media</option>
-                          <option value="INFLUENCER" className="bg-slate-900">Influencer</option>
                           <option value="OTHER" className="bg-slate-900">Others</option>
                         </>
                       ) : (
@@ -1875,27 +1855,6 @@ export default function AddGelModal({
                             }));
                           }}
                           options={breakers}
-                        />
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  {/* ── Influencer's Handle (conditional on INFLUENCER, OTHER flow only) ── */}
-                  <AnimatePresence>
-                    {form.acquisitionMethod === "INFLUENCER" && (
-                      <motion.div
-                        key="influencerHandle"
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="overflow-hidden"
-                      >
-                        <Label>Influencer&apos;s Handle (e.g. YouTube channel name, Instagram username etc.) *</Label>
-                        <Input
-                          value={form.influencerHandle}
-                          onChange={setField("influencerHandle")}
-                          placeholder="e.g. @username, channel name..."
                         />
                       </motion.div>
                     )}
@@ -2032,7 +1991,7 @@ export default function AddGelModal({
                     <Label>
                       {!isOther
                         ? "Notes"
-                        : form.acquisitionMethod === "BREAKER" || form.acquisitionMethod === "INFLUENCER"
+                        : form.acquisitionMethod === "BREAKER"
                         ? "Notes (any additional information)"
                         : "Notes (e.g. eBay seller name, @username on Instagram...) *"}
                     </Label>
@@ -2070,7 +2029,6 @@ export default function AddGelModal({
                           <option value="EBAY" className="bg-slate-900">eBay</option>
                           <option value="MARKETING_PROMOTION" className="bg-slate-900">Marketing Promotion</option>
                           <option value="SOCIAL_MEDIA" className="bg-slate-900">Social Media</option>
-                          <option value="INFLUENCER" className="bg-slate-900">Influencer</option>
                           <option value="OTHER" className="bg-slate-900">Others</option>
                         </>
                       ) : (
@@ -2113,26 +2071,6 @@ export default function AddGelModal({
                             }));
                           }}
                           options={breakers}
-                        />
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
-
-                  <AnimatePresence>
-                    {form.acquisitionMethod === "INFLUENCER" && (
-                      <motion.div
-                        key="influencerHandle"
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: "auto" }}
-                        exit={{ opacity: 0, height: 0 }}
-                        transition={{ duration: 0.2 }}
-                        className="overflow-hidden"
-                      >
-                        <Label>Influencer&apos;s Handle (e.g. YouTube channel name, Instagram username etc.) *</Label>
-                        <Input
-                          value={form.influencerHandle}
-                          onChange={setField("influencerHandle")}
-                          placeholder="e.g. @username, channel name..."
                         />
                       </motion.div>
                     )}
@@ -2301,8 +2239,7 @@ export default function AddGelModal({
                         !form.cardFrontImageUrl ||
                         !form.acquisitionMethod ||
                         (form.acquisitionMethod === "BREAKER" && !form.breakerName.trim()) ||
-                        (form.acquisitionMethod === "INFLUENCER" && !form.influencerHandle.trim()) ||
-                        (isOther && form.acquisitionMethod !== "BREAKER" && form.acquisitionMethod !== "INFLUENCER" && !form.notes.trim()) ||
+                        (isOther && form.acquisitionMethod !== "BREAKER" && !form.notes.trim()) ||
                         (productRequired && !form.productOptionId) ||
                         (category !== "TCG" && selectedCardOption?.cardTier === "NUMBERED" && !form.serialNumber))
                   }
