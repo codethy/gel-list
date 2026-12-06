@@ -45,16 +45,18 @@ function ProgressBar({
   max,
   label,
   color,
+  className = "",
 }: {
   value: number;
   max: number;
   label: string;
   color: string;
+  className?: string;
 }) {
   const pct = max > 0 ? Math.min((value / max) * 100, 100) : 0;
 
   return (
-    <div className="space-y-1.5">
+    <div className={`space-y-1.5 ${className}`}>
       <div className="flex items-center justify-between text-sm">
         <span className="text-slate-400 font-medium">{label}</span>
         <span className="text-slate-200 font-semibold tabular-nums">
@@ -136,8 +138,7 @@ export default function SetHeader({
   onOpenLogOpenings,
 }: SetHeaderProps) {
   // TCG sets have no reliable print run to sum (or estimate a default for),
-  // so their first stat box shows a plain checklist-row count instead, and
-  // the print-run-based "Set Completion" bar below doesn't apply at all.
+  // so their first stat box shows a plain checklist-row count instead.
   const isTcg = category === "TCG";
   const chasesInSetLabel = isTcg ? "Chase Cards" : "Chases in Set";
   const chasesInSetValue = isTcg ? totalCardsInSet : totalPrintRunInSet;
@@ -162,13 +163,15 @@ export default function SetHeader({
               {year} &bull; {subCategoryLabel(category, sport).toUpperCase()} &bull; {manufacturer}
             </p>
 
-            {/* Set name */}
+            {/* Set name — "Checklist" is appended here for display only;
+                every other use of this set's name (homepage bubbles, the
+                browser tab title, breadcrumbs, etc.) stays as-is. */}
             <h1 className="text-2xl md:text-3xl font-bold text-white leading-tight mb-4 truncate">
-              {setName}
+              {setName} Checklist
             </h1>
 
             {/* Stat pills row */}
-            <div className="flex gap-2 mb-6 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+            <div className="flex gap-2 mb-4 overflow-x-auto sm:flex-wrap sm:overflow-visible">
               <StatPill label={chasesInSetLabel} value={chasesInSetValue} />
               <StatPill label="Chases Pulled" value={chasesPulled} />
               {hasOneOfOneInSet && (
@@ -177,25 +180,19 @@ export default function SetHeader({
               <StatPill label="Your Gels" value={userGelCount} />
             </div>
 
-            {/* Progress bars */}
-            <div className="space-y-4 max-w-lg">
-              {!isTcg && (
-                <ProgressBar
-                  label="Set Completion"
-                  value={chasesPulled}
-                  max={totalPrintRunInSet}
-                  color="bg-gradient-to-r from-blue-500 to-violet-500"
-                />
-              )}
-              {totalChaseCardsInSet != null && totalChaseCardsInSet > 0 && (
-                <ProgressBar
-                  label="Chase Completion"
-                  value={userGelCount}
-                  max={totalChaseCardsInSet}
-                  color="bg-gradient-to-r from-amber-400 to-orange-500"
-                />
-              )}
-            </div>
+            {/* Chase Completion — the only progress bar now (Set
+                Completion was removed); rendered on its own rather than
+                inside a space-y wrapper built for two, since most TCG sets
+                and any set with no chase cards at all now show neither. */}
+            {totalChaseCardsInSet != null && totalChaseCardsInSet > 0 && (
+              <ProgressBar
+                label="Chase Completion"
+                value={userGelCount}
+                max={totalChaseCardsInSet}
+                color="bg-gradient-to-r from-amber-400 to-orange-500"
+                className="max-w-lg"
+              />
+            )}
           </div>
 
           {/* ── Set Image + Packs Opened ───────────────────────────────── */}

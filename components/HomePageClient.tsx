@@ -17,6 +17,47 @@ const CATEGORY_LABELS: Record<string, string> = {
   TCG:           "Trading Card Games",
 };
 
+// ─── Hero ─────────────────────────────────────────────────────────────────────
+// Full-width pitch above the sidebar+grid layout (not constrained by any
+// max-width wrapper — there isn't one between this and <body>, see
+// app/layout.tsx). "Start Tracking" smooth-scrolls to the "Browse Sets"
+// heading below rather than navigating anywhere — scroll-mt-20 on that
+// heading (see HomeContent) keeps it clear of the sticky Navbar (h-16 ==
+// 4rem, plus a little breathing room) once scrolled to. Kept deliberately
+// short (compact padding, no sub-copy) so a normal laptop viewport still
+// shows part of the first row of set cards below without scrolling.
+function HomeHero() {
+  function handleStartTracking() {
+    document.getElementById("browse-sets")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  return (
+    <section className="w-full border-b border-[#1e1e1e] bg-gradient-to-b from-[#121212] to-[#0a0a0a] px-4 py-8 sm:py-10">
+      <div className="max-w-2xl mx-auto text-center">
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight leading-tight">
+          Every Chase. Every Pull.
+        </h1>
+        {/* Same "label + small chevron" format as the "See full breakdown"
+            button below (SetHeader.tsx) — arrow points down here (toward
+            the Browse Sets section it scrolls to) instead of right. Kept
+            as a solid, padded, shadowed button rather than that one's
+            plain text-link style, so it still reads clearly as the page's
+            one primary action rather than a secondary link. */}
+        <button
+          type="button"
+          onClick={handleStartTracking}
+          className="mt-5 inline-flex items-center gap-1.5 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-base font-semibold transition-colors duration-150 shadow-lg shadow-blue-900/30"
+        >
+          Start Tracking
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+      </div>
+    </section>
+  );
+}
+
 // ─── Category Section ────────────────────────────────────────────────────────
 function CategorySection({
   label,
@@ -265,9 +306,13 @@ function HomeContent({ initialFeaturedSets }: { initialFeaturedSets: Record<stri
 
         <div className="mb-8 flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-3xl font-black text-white tracking-tight">
+            {/* scroll-mt-20 clears the sticky Navbar (h-16) plus some
+                breathing room once HomeHero's "Start Tracking" button
+                scrolls this into view. h2, not h1 — HomeHero's headline is
+                this page's one true h1. */}
+            <h2 id="browse-sets" className="scroll-mt-20 text-3xl font-black text-white tracking-tight">
               Browse Sets
-            </h1>
+            </h2>
             {searchQuery ? (
               <p className="text-zinc-500 text-sm mt-1">
                 Results for &quot;{searchQuery}&quot;
@@ -374,8 +419,11 @@ function HomeContent({ initialFeaturedSets }: { initialFeaturedSets: Record<stri
 
 export default function HomePageClient({ initialFeaturedSets }: { initialFeaturedSets: Record<string, SetItem[]> }) {
   return (
-    <Suspense>
-      <HomeContent initialFeaturedSets={initialFeaturedSets} />
-    </Suspense>
+    <>
+      <HomeHero />
+      <Suspense>
+        <HomeContent initialFeaturedSets={initialFeaturedSets} />
+      </Suspense>
+    </>
   );
 }
