@@ -34,6 +34,7 @@ export const PRODUCT_TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: "SLEEVED_PACK", label: "Sleeved Booster Pack" },
   { value: "COLLECTORS_BOX", label: "Collector's Box" },
   { value: "HAPPY_LITTLE_BOX", label: "Happy Little Box" },
+  { value: "MASTER_APPRENTICE", label: "Master & Apprentice Box" },
   { value: "OTHER", label: "Other" },
 ];
 
