@@ -76,6 +76,12 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  // Collector never needs developer sign-off (always auto-approved);
+  // Breaker/Content Creator start PENDING until an admin reviews them at
+  // /admin/creator-approvals — see CreatorApprovalStatus in
+  // prisma/schema.prisma.
+  const creatorApprovalStatus = userType === "COLLECTOR" ? "APPROVED" : "PENDING";
+
   try {
     const user = await prisma.$transaction(async (tx) => {
       if (userType === "BREAKER") {
@@ -99,15 +105,26 @@ export async function POST(req: NextRequest) {
             await tx.breakerProfile.update({ where: { id: profile.id }, data: { userId: session.user.id } });
           }
         } else {
-          await tx.breakerProfile.create({
+          profile = await tx.breakerProfile.create({
             data: { name: rawName, country: "", isOfficialToppsPartner: false, userId: session.user.id },
           });
         }
+
+        // Every pre-existing unclaimed "Someone Else's Gel" sighting of
+        // this breaker's own pulls is actually THEIR pull, now that
+        // they're a real account — reassign it outright (isInHand flips
+        // to true, unverified since this account is brand new) — see
+        // lib/data/breakerClaims.ts's maybeClaimGelForBreaker for the
+        // same rule applied to future gels instead of backfilled here.
+        await tx.portfolioCard.updateMany({
+          where: { breakerProfileId: profile.id, isInHand: false },
+          data:  { userId: session.user.id, isInHand: true, isVerified: false },
+        });
       }
 
       return tx.user.update({
         where: { id: session.user.id },
-        data:  { name: rawName, hasCustomName: true, userType: userType as UserType },
+        data:  { name: rawName, hasCustomName: true, userType: userType as UserType, creatorApprovalStatus },
         select: { name: true, userType: true },
       });
     });

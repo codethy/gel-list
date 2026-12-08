@@ -21,7 +21,10 @@ import {
   openDuplicateFile,
   isGelAlreadyFiled,
   GelAlreadyFiledError,
+  portfolioCardRowSelect,
+  shapeRawPortfolioCard,
 } from "@/lib/data/gels";
+import { maybeClaimGelForBreaker } from "@/lib/data/breakerClaims";
 import { maybeSendPendingCoOwnershipNotifications } from "@/lib/data/notifications";
 import { cleanupSupersededFile } from "@/lib/uploadthingCleanup";
 
@@ -285,41 +288,7 @@ export async function PATCH(
       notes:
         typeof notes === "string" ? notes : null,
     },
-    select: {
-      id:                true,
-      userId:            true,
-      checklistCardId:   true,
-      isInHand:          true,
-      isVerified:        true,
-      duplicateFlag:     true,
-      acquisitionMethod: true,
-      productType:       true,
-      productTypeOther:  true,
-      serialNumber:      true,
-      hitYear:           true,
-      hitMonth:          true,
-      hitCity:           true,
-      hitCountry:        true,
-      cardFrontImageUrl: true,
-      cardBackImageUrl:  true,
-      seller:            true,
-      purchaseLocation:  true,
-      breakerName:       true,
-      breakerProfileId:  true,
-      influencerHandle:  true,
-      notes:             true,
-      checklistCard: {
-        select: {
-          playerName:    true,
-          cardCategory:  true,
-          cardTier:      true,
-          parallel:      true,
-          printRun:      true,
-          variationName: true,
-          team:          true,
-        },
-      },
-    },
+    select: portfolioCardRowSelect,
   });
 
   if (isInHand) {
@@ -362,40 +331,10 @@ export async function PATCH(
 
   revalidateSetDetailCache(setId);
 
-  // Same field-name compatibility note as POST — see that route for why.
-  const gel = {
-    id:                portfolioCard.id,
-    userId:            portfolioCard.userId,
-    cardTemplateId:    portfolioCard.checklistCardId,
-    isInHand:          portfolioCard.isInHand,
-    isVerified:        portfolioCard.isVerified,
-    duplicateFlag:     String(portfolioCard.duplicateFlag),
-    acquisitionMethod: portfolioCard.acquisitionMethod ?? null,
-    productType:       portfolioCard.productType ? String(portfolioCard.productType) : null,
-    productTypeOther:  portfolioCard.productTypeOther  ?? null,
-    serialNumber:      portfolioCard.serialNumber      ?? null,
-    hitYear:           portfolioCard.hitYear           ?? null,
-    hitMonth:          portfolioCard.hitMonth          ?? null,
-    hitCity:           portfolioCard.hitCity           ?? null,
-    hitCountry:        portfolioCard.hitCountry        ?? null,
-    cardFrontImageUrl: portfolioCard.cardFrontImageUrl ?? null,
-    cardBackImageUrl:  portfolioCard.cardBackImageUrl  ?? null,
-    seller:            portfolioCard.seller            ?? null,
-    purchaseLocation:  portfolioCard.purchaseLocation  ?? null,
-    breakerName:       portfolioCard.breakerName        ?? null,
-    breakerProfileId:  portfolioCard.breakerProfileId   ?? null,
-    influencerHandle:  portfolioCard.influencerHandle   ?? null,
-    notes:             portfolioCard.notes             ?? null,
-    cardTemplate: {
-      playerName:    portfolioCard.checklistCard.playerName,
-      cardType:      String(portfolioCard.checklistCard.cardCategory),
-      cardTier:      String(portfolioCard.checklistCard.cardTier),
-      parallelType:  portfolioCard.checklistCard.parallel ?? null,
-      printRun:      portfolioCard.checklistCard.printRun ?? null,
-      variationName: portfolioCard.checklistCard.variationName ?? null,
-      team:          portfolioCard.checklistCard.team     ?? null,
-    },
-  };
+  // Same breaker-claim rule as the create route — a "Someone Else's Gel"
+  // sighting edited to attribute a breaker who's since become a real
+  // linked account is actually THEIR pull, reassigned to them outright.
+  const gel = await maybeClaimGelForBreaker(shapeRawPortfolioCard(portfolioCard));
 
   return NextResponse.json({ gel });
 }

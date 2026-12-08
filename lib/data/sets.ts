@@ -13,11 +13,18 @@ import {
 } from "@/lib/data/productOpenings";
 import { getUserGelDefaults, getUserSightingDefaults } from "@/lib/data/userGelDefaults";
 import { listPurchaseLocations } from "@/lib/data/purchaseLocations";
+import { getLinkedBreakerProfileId } from "@/lib/data/breakerProfiles";
 
 // ─── TYPES ────────────────────────────────────────────────────────────────────
 
 interface UserGelShape {
   id:                string;
+  // This gel's true owner — equal to the viewer's own id for everything
+  // they logged themselves, but can differ when it's shared in via a
+  // linked BreakerProfile (see getLinkedBreakerProfileId) — the client
+  // uses this to hide edit/delete controls on a gel that isn't really
+  // theirs (see components/set-detail/YourGels.tsx).
+  userId:            string;
   cardTemplateId:    string;
   isInHand:          boolean;
   isVerified:        boolean;
@@ -658,6 +665,13 @@ export async function getSetDetail(
 
   const representativeIds = cached.checklistRows.map((r) => r.id);
 
+  // A user linked to a BreakerProfile (see BreakerProfile.userId, set via
+  // the "Breaker" sign-up flow) sees every gel shared into that identity
+  // here too, alongside their own — see the userPortfolioCards where
+  // clause below and lib/data/breakerClaims.ts's doc comment for the full
+  // own/shared/claimed rule.
+  const breakerProfileId = userId ? await getLinkedBreakerProfileId(userId) : null;
+
   const [
     userPortfolioCards,
     recentPullsRaw,
@@ -678,10 +692,13 @@ export async function getSetDetail(
     // "someone else's gel" sighting they reported still counts toward
     // that row's gelsPulled/Surfaced status, but doesn't belong here.
     prisma.portfolioCard.findMany({
-      where:   { userId: userId ?? "", cardSetId: setId, isInHand: true },
+      where: breakerProfileId
+        ? { cardSetId: setId, isInHand: true, OR: [{ userId: userId as string }, { breakerProfileId }] }
+        : { userId: userId ?? "", cardSetId: setId, isInHand: true },
       orderBy: { createdAt: "desc" },
       select: {
         id:                true,
+        userId:            true,
         isInHand:          true,
         isVerified:        true,
         duplicateFlag:     true,
@@ -770,7 +787,7 @@ export async function getSetDetail(
       select: { checklistCardId: true },
     }),
 
-    getUserPacksOpenedOwn(setId, userId),
+    getUserPacksOpenedOwn(setId, userId, breakerProfileId),
 
     userId ? getUserGelDefaults(userId) : Promise.resolve({ lastGelCity: null, lastGelCountry: null }),
 
@@ -791,6 +808,7 @@ export async function getSetDetail(
   // ── Shape user gels ────────────────────────────────────────────────────
   const userGels = userPortfolioCards.map((pc) => ({
     id:                pc.id,
+    userId:            pc.userId,
     cardTemplateId:    pc.checklistCard.id,
     isInHand:          pc.isInHand,
     isVerified:        pc.isVerified,

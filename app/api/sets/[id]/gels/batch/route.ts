@@ -39,6 +39,7 @@ import { prisma } from "@/lib/prisma";
 import { rememberGelLocationDefaults, rememberSightingDefaults } from "@/lib/data/userGelDefaults";
 import { revalidateSetDetailCache } from "@/lib/data/sets";
 import { findDuplicateMatch, shapeDuplicateResponse, createGelRow } from "@/lib/data/gels";
+import { maybeClaimGelForBreaker } from "@/lib/data/breakerClaims";
 
 interface RawCardInput {
   cardTemplateId:    string;
@@ -232,7 +233,7 @@ export async function POST(
     influencerHandle:  typeof influencerHandle === "string" ? influencerHandle : null,
   };
 
-  const gels = await Promise.all(
+  const createdGels = await Promise.all(
     cards.map((c) =>
       createGelRow({
         ...sharedFields,
@@ -244,6 +245,9 @@ export async function POST(
       })
     )
   );
+
+  // Same breaker-claim rule as the single-gel route — see its doc comment.
+  const gels = await Promise.all(createdGels.map(maybeClaimGelForBreaker));
 
   if (isInHand) {
     await rememberGelLocationDefaults(userId, sharedFields.hitCity, sharedFields.hitCountry);

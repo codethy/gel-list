@@ -7,6 +7,8 @@
 import { prisma } from "@/lib/prisma";
 import type { GelEntry } from "@/components/set-detail/YourGels";
 import { getUserTotalPacksOpened } from "@/lib/data/productOpenings";
+import { getLinkedBreakerProfileId } from "@/lib/data/breakerProfiles";
+import type { Prisma } from "@prisma/client";
 
 export interface PublicProfileUser {
   id:           string;
@@ -34,22 +36,32 @@ export async function getUserByHandle(handle: string): Promise<PublicProfileUser
     where:  { handle },
     select: {
       id: true, name: true, handle: true, profileImage: true, bio: true, createdAt: true, userType: true,
+      creatorApprovalStatus: true,
       linkInstagram: true, linkYouTube: true, linkEbay: true, linkWebsite: true, linkWhatnot: true, linkFanaticsLive: true,
     },
   });
   if (!user || !user.handle) return null;
+
+  // A Breaker/Content Creator's Links only go public once a developer has
+  // approved their account (see /admin/creator-approvals) — Collector is
+  // always auto-approved at onboarding, so this never hides theirs.
+  const linksPublic = user.creatorApprovalStatus === "APPROVED";
+
   return {
     id: user.id, name: user.name ?? "A user", handle: user.handle, profileImage: user.profileImage,
     bio: user.bio, createdAt: user.createdAt, userType: user.userType,
-    links: {
-      instagram: user.linkInstagram, youtube: user.linkYouTube, ebay: user.linkEbay,
-      website: user.linkWebsite, whatnot: user.linkWhatnot, fanaticsLive: user.linkFanaticsLive,
-    },
+    links: linksPublic
+      ? {
+          instagram: user.linkInstagram, youtube: user.linkYouTube, ebay: user.linkEbay,
+          website: user.linkWebsite, whatnot: user.linkWhatnot, fanaticsLive: user.linkFanaticsLive,
+        }
+      : { instagram: null, youtube: null, ebay: null, website: null, whatnot: null, fanaticsLive: null },
   };
 }
 
 const portfolioCardSelect = {
   id:                true,
+  userId:            true,
   cardSetId:         true,
   isInHand:          true,
   isVerified:        true,
@@ -100,6 +112,7 @@ async function fetchOnePortfolioCardForShape() {
 function shapeGelEntry(pc: PortfolioCardWithRelations): GelEntry & { cardSetId: string; cardSetSlug: string; setName: string } {
   return {
     id:                pc.id,
+    userId:            pc.userId,
     cardTemplateId:    pc.checklistCard.id,
     isInHand:          pc.isInHand,
     isVerified:        pc.isVerified,
@@ -135,6 +148,22 @@ function shapeGelEntry(pc: PortfolioCardWithRelations): GelEntry & { cardSetId: 
   };
 }
 
+// A user's "own gels" query, widened to also include gels shared into
+// their breaker identity (another user's "My Own Gel" logged with this
+// user's linked BreakerProfile picked as the breaker — see
+// lib/data/breakerClaims.ts's doc comment for the full own/shared/claimed
+// rule). `breakerProfileId` is null for every non-breaker account, which
+// collapses this back to the plain userId-only filter.
+function buildOwnedOrSharedWhere(
+  userId: string,
+  breakerProfileId: string | null,
+  extra: Prisma.PortfolioCardWhereInput = {}
+): Prisma.PortfolioCardWhereInput {
+  return breakerProfileId
+    ? { isInHand: true, OR: [{ userId }, { breakerProfileId }], ...extra }
+    : { userId, isInHand: true, ...extra };
+}
+
 export interface ProfileStats {
   setsOpened:         number;
   packsOpened:        number;
@@ -148,16 +177,27 @@ export interface ProfileStats {
 // "Total gels" — every own gel (isInHand: true) they've logged.
 // "Total contributions" — own gels plus every "someone else's gel" report
 // they've submitted, verified or not — a measure of total effort, not a
-// trust-gated public stat like "Chases Pulled" is.
+// trust-gated public stat like "Chases Pulled" is. Deliberately NOT
+// extended with shared breaker gels below (see ownedGelWhere) — it's a
+// private, submission-effort stat, not part of the public gel-browsing
+// flow those exist to support.
+//
+// A user linked to a BreakerProfile (see BreakerProfile.userId) additionally
+// counts every gel shared into their breaker identity — see
+// getLinkedBreakerProfileId and ownedGelWhere below, same OR rule used by
+// getAllUserGels/getAllUserGelsPage and lib/data/sets.ts's userGels query.
 export async function getProfileStats(userId: string): Promise<ProfileStats> {
+  const breakerProfileId = await getLinkedBreakerProfileId(userId);
+  const ownedGelWhere = buildOwnedOrSharedWhere(userId, breakerProfileId);
+
   const [distinctSets, packsOpened, totalGels, totalContributions] = await Promise.all([
     prisma.portfolioCard.findMany({
-      where:    { userId, isInHand: true },
+      where:    ownedGelWhere,
       select:   { cardSetId: true },
       distinct: ["cardSetId"],
     }),
-    getUserTotalPacksOpened(userId),
-    prisma.portfolioCard.count({ where: { userId, isInHand: true } }),
+    getUserTotalPacksOpened(userId, breakerProfileId),
+    prisma.portfolioCard.count({ where: ownedGelWhere }),
     prisma.portfolioCard.count({ where: { userId } }),
   ]);
 
@@ -189,9 +229,12 @@ export type UserGelEntry = GelEntry & { cardSetId: string; cardSetSlug: string; 
 // `setId`, when given, narrows this down to just one set — the "See All
 // Your Gels" link from a set's own "Your Gels" section (see
 // components/set-detail/YourGels.tsx) passes this via /profile/gels?setId=.
+// Also includes gels shared into this user's breaker identity, if any —
+// see buildOwnedOrSharedWhere above.
 export async function getAllUserGels(userId: string, setId?: string): Promise<UserGelEntry[]> {
+  const breakerProfileId = await getLinkedBreakerProfileId(userId);
   const cards = await prisma.portfolioCard.findMany({
-    where:   { userId, isInHand: true, ...(setId ? { cardSetId: setId } : {}) },
+    where:   buildOwnedOrSharedWhere(userId, breakerProfileId, setId ? { cardSetId: setId } : {}),
     orderBy: { createdAt: "desc" },
     select:  portfolioCardSelect,
   });
@@ -210,7 +253,8 @@ export async function getAllUserGelsPage(
   opts: { setId?: string; cursor?: string; limit?: number } = {}
 ): Promise<{ gels: UserGelEntry[]; nextCursor: string | null; totalCount: number }> {
   const limit = opts.limit ?? ALL_GELS_PAGE_SIZE;
-  const where = { userId, isInHand: true, ...(opts.setId ? { cardSetId: opts.setId } : {}) };
+  const breakerProfileId = await getLinkedBreakerProfileId(userId);
+  const where = buildOwnedOrSharedWhere(userId, breakerProfileId, opts.setId ? { cardSetId: opts.setId } : {});
 
   const [cards, totalCount] = await Promise.all([
     prisma.portfolioCard.findMany({

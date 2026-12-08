@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import { getAdminUserId } from "@/lib/admin";
 import { getAdminChecklistSets } from "@/lib/data/adminChecklist";
 import { getUnverifiedGelCount } from "@/lib/data/adminGels";
+import { getPendingCreatorApprovalCount } from "@/lib/data/creatorApprovals";
 import { TAXONOMY } from "@/lib/taxonomy";
 import AdminChecklistSetBrowser from "@/components/admin/AdminChecklistSetBrowser";
 
@@ -15,9 +16,10 @@ export default async function AdminHomePage() {
   const adminUserId = await getAdminUserId();
   if (!adminUserId) notFound();
 
-  const [sets, unverifiedCount] = await Promise.all([
+  const [sets, unverifiedCount, pendingCreatorCount] = await Promise.all([
     getAdminChecklistSets(),
     getUnverifiedGelCount(),
+    getPendingCreatorApprovalCount(),
   ]);
 
   // Category -> subcategory -> sets, following the same order as the
@@ -94,6 +96,21 @@ export default async function AdminHomePage() {
         >
           <p className="font-semibold text-white">Breaker Profiles</p>
           <p className="text-sm text-slate-400">Manage breaker profiles and see how many boxes/gels each has attributed.</p>
+        </Link>
+
+        <Link
+          href="/admin/creator-approvals"
+          className="flex items-center justify-between gap-3 rounded-xl bg-slate-800/60 border border-slate-700/50 px-5 py-4 mb-4 hover:border-slate-500 transition-colors"
+        >
+          <div>
+            <p className="font-semibold text-white">Breaker/Creator Approval</p>
+            <p className="text-sm text-slate-400">Approve or reject accounts that chose Breaker or Content Creator.</p>
+          </div>
+          {pendingCreatorCount > 0 && (
+            <span className="shrink-0 min-w-[1.5rem] h-6 px-1.5 flex items-center justify-center rounded-full bg-red-500 text-white text-xs font-bold">
+              {pendingCreatorCount > 99 ? "99+" : pendingCreatorCount}
+            </span>
+          )}
         </Link>
 
         <Link

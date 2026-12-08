@@ -85,6 +85,9 @@ model User {
   // lib/userTypes.ts) and the small role tag on ProfileAccountCard.
   userType UserType?
 
+  // See CreatorApprovalStatus above — only meaningful once userType is set.
+  creatorApprovalStatus CreatorApprovalStatus @default(PENDING)
+
   // Optional social/storefront links shown in the profile page's "Links"
   // section — which of these are offered to fill in depends on userType
   // (see LINKS_BY_USER_TYPE in lib/userTypes.ts). Stored as plain optional
@@ -149,6 +152,18 @@ enum UserType {
   COLLECTOR
   BREAKER
   CONTENT_CREATOR
+}
+
+// Breaker/Content Creator accounts need a developer sign-off before their
+// profile Links go public (see app/admin/creator-approvals/page.tsx) —
+// Collector never needs this (auto-APPROVED at onboarding). PENDING is the
+// schema default only because it's the harmless starting point for a brand
+// new column; every real row gets an explicit value the moment its
+// userType is set (see app/api/user/onboarding/route.ts).
+enum CreatorApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
 }
 
 // ─── TAXONOMY ───────────────────────────────────────────────────────────────

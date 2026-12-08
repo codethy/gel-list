@@ -537,6 +537,7 @@ export default function SetDetailClient({
             pinnedIds={yourGelsPinnedIds}
             maxDisplay={YOUR_GELS_DISPLAY_LIMIT}
             setId={setId}
+            viewerUserId={session?.user?.id}
             onAddGelClick={() => handleAddGelClick()}
             onEditGel={handleEditGelClick}
             onDeleteGel={handleDeleteGel}

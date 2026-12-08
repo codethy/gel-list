@@ -149,6 +149,94 @@ export interface ShapedGel {
   };
 }
 
+// Same select shape createGelRow's create() uses below — shared so
+// lib/data/breakerClaims.ts's claim-reassignment update can reuse
+// shapeRawPortfolioCard on a plain update() result too.
+export const portfolioCardRowSelect = {
+  id:                true,
+  userId:            true,
+  checklistCardId:   true,
+  isInHand:          true,
+  isVerified:        true,
+  duplicateFlag:     true,
+  acquisitionMethod: true,
+  productType:       true,
+  productTypeOther:  true,
+  serialNumber:      true,
+  hitYear:           true,
+  hitMonth:          true,
+  hitCity:           true,
+  hitCountry:        true,
+  cardFrontImageUrl: true,
+  cardBackImageUrl:  true,
+  seller:            true,
+  purchaseLocation:  true,
+  breakerName:       true,
+  breakerProfileId:  true,
+  influencerHandle:  true,
+  notes:             true,
+  checklistCard: {
+    select: {
+      playerName:    true,
+      cardCategory:  true,
+      cardTier:      true,
+      parallel:      true,
+      printRun:      true,
+      variationName: true,
+      team:          true,
+    },
+  },
+} as const;
+
+type RawPortfolioCardRow = {
+  id: string; userId: string; checklistCardId: string; isInHand: boolean; isVerified: boolean;
+  duplicateFlag: unknown; acquisitionMethod: unknown; productType: unknown; productTypeOther: string | null;
+  serialNumber: number | null; hitYear: number | null; hitMonth: number | null; hitCity: string | null;
+  hitCountry: string | null; cardFrontImageUrl: string | null; cardBackImageUrl: string | null;
+  seller: string | null; purchaseLocation: string | null; breakerName: string | null;
+  breakerProfileId: string | null; influencerHandle: string | null; notes: string | null;
+  checklistCard: {
+    playerName: string; cardCategory: unknown; cardTier: unknown; parallel: string | null;
+    printRun: number | null; variationName: string | null; team: string | null;
+  };
+};
+
+export function shapeRawPortfolioCard(portfolioCard: RawPortfolioCardRow): ShapedGel {
+  return {
+    id:                portfolioCard.id,
+    userId:            portfolioCard.userId,
+    cardTemplateId:    portfolioCard.checklistCardId,
+    isInHand:          portfolioCard.isInHand,
+    isVerified:        portfolioCard.isVerified,
+    duplicateFlag:     String(portfolioCard.duplicateFlag),
+    acquisitionMethod: portfolioCard.acquisitionMethod ? String(portfolioCard.acquisitionMethod) : null,
+    productType:       portfolioCard.productType ? String(portfolioCard.productType) : null,
+    productTypeOther:  portfolioCard.productTypeOther  ?? null,
+    serialNumber:      portfolioCard.serialNumber      ?? null,
+    hitYear:           portfolioCard.hitYear           ?? null,
+    hitMonth:          portfolioCard.hitMonth          ?? null,
+    hitCity:           portfolioCard.hitCity           ?? null,
+    hitCountry:        portfolioCard.hitCountry        ?? null,
+    cardFrontImageUrl: portfolioCard.cardFrontImageUrl ?? null,
+    cardBackImageUrl:  portfolioCard.cardBackImageUrl  ?? null,
+    seller:            portfolioCard.seller            ?? null,
+    purchaseLocation:  portfolioCard.purchaseLocation  ?? null,
+    breakerName:       portfolioCard.breakerName        ?? null,
+    breakerProfileId:  portfolioCard.breakerProfileId   ?? null,
+    influencerHandle:  portfolioCard.influencerHandle   ?? null,
+    notes:             portfolioCard.notes             ?? null,
+    cardTemplate: {
+      playerName:    portfolioCard.checklistCard.playerName,
+      cardType:      String(portfolioCard.checklistCard.cardCategory),
+      cardTier:      String(portfolioCard.checklistCard.cardTier),
+      parallelType:  portfolioCard.checklistCard.parallel ?? null,
+      printRun:      portfolioCard.checklistCard.printRun ?? null,
+      variationName: portfolioCard.checklistCard.variationName ?? null,
+      team:          portfolioCard.checklistCard.team     ?? null,
+    },
+  };
+}
+
 // Creates one PortfolioCard and shapes it to match the GelEntry type the
 // frontend expects (field names like cardTemplateId/cardTemplate are
 // leftovers from the removed CardTemplate model, kept as-is on the wire —
@@ -180,76 +268,10 @@ export async function createGelRow(input: CreateGelRowInput): Promise<ShapedGel>
       influencerHandle:  input.influencerHandle,
       notes:             input.notes,
     },
-    select: {
-      id:                true,
-      userId:            true,
-      checklistCardId:   true,
-      isInHand:          true,
-      isVerified:        true,
-      duplicateFlag:     true,
-      acquisitionMethod: true,
-      productType:       true,
-      productTypeOther:  true,
-      serialNumber:      true,
-      hitYear:           true,
-      hitMonth:          true,
-      hitCity:           true,
-      hitCountry:        true,
-      cardFrontImageUrl: true,
-      cardBackImageUrl:  true,
-      seller:            true,
-      purchaseLocation:  true,
-      breakerName:       true,
-      breakerProfileId:  true,
-      influencerHandle:  true,
-      notes:             true,
-      checklistCard: {
-        select: {
-          playerName:    true,
-          cardCategory:  true,
-          cardTier:      true,
-          parallel:      true,
-          printRun:      true,
-          variationName: true,
-          team:          true,
-        },
-      },
-    },
+    select: portfolioCardRowSelect,
   });
 
-  return {
-    id:                portfolioCard.id,
-    userId:            portfolioCard.userId,
-    cardTemplateId:    portfolioCard.checklistCardId,
-    isInHand:          portfolioCard.isInHand,
-    isVerified:        portfolioCard.isVerified,
-    duplicateFlag:     String(portfolioCard.duplicateFlag),
-    acquisitionMethod: portfolioCard.acquisitionMethod ?? null,
-    productType:       portfolioCard.productType ? String(portfolioCard.productType) : null,
-    productTypeOther:  portfolioCard.productTypeOther  ?? null,
-    serialNumber:      portfolioCard.serialNumber      ?? null,
-    hitYear:           portfolioCard.hitYear           ?? null,
-    hitMonth:          portfolioCard.hitMonth          ?? null,
-    hitCity:           portfolioCard.hitCity           ?? null,
-    hitCountry:        portfolioCard.hitCountry        ?? null,
-    cardFrontImageUrl: portfolioCard.cardFrontImageUrl ?? null,
-    cardBackImageUrl:  portfolioCard.cardBackImageUrl  ?? null,
-    seller:            portfolioCard.seller            ?? null,
-    purchaseLocation:  portfolioCard.purchaseLocation  ?? null,
-    breakerName:       portfolioCard.breakerName        ?? null,
-    breakerProfileId:  portfolioCard.breakerProfileId   ?? null,
-    influencerHandle:  portfolioCard.influencerHandle   ?? null,
-    notes:             portfolioCard.notes             ?? null,
-    cardTemplate: {
-      playerName:    portfolioCard.checklistCard.playerName,
-      cardType:      String(portfolioCard.checklistCard.cardCategory),
-      cardTier:      String(portfolioCard.checklistCard.cardTier),
-      parallelType:  portfolioCard.checklistCard.parallel ?? null,
-      printRun:      portfolioCard.checklistCard.printRun ?? null,
-      variationName: portfolioCard.checklistCard.variationName ?? null,
-      team:          portfolioCard.checklistCard.team     ?? null,
-    },
-  };
+  return shapeRawPortfolioCard(portfolioCard);
 }
 
 // ─── DUPLICATE FILE ─────────────────────────────────────────────────────────

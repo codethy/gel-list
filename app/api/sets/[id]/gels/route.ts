@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { rememberGelLocationDefaults, rememberSightingDefaults } from "@/lib/data/userGelDefaults";
 import { revalidateSetDetailCache } from "@/lib/data/sets";
 import { findDuplicateMatch, shapeDuplicateResponse, createGelRow, openDuplicateFile, isGelAlreadyFiled, GelAlreadyFiledError } from "@/lib/data/gels";
+import { maybeClaimGelForBreaker } from "@/lib/data/breakerClaims";
 
 // ─── POST /api/sets/[id]/gels ─────────────────────────────────────────────────
 // Creates a new PortfolioCard (gel) for the current user. For logging
@@ -276,7 +277,7 @@ export async function POST(
       : null;
 
   // ── 5. Create the PortfolioCard ──────────────────────────────────────────────
-  const gel = await createGelRow({
+  let gel = await createGelRow({
     userId,
     setId,
     checklistCardId,
@@ -300,6 +301,11 @@ export async function POST(
     influencerHandle:  typeof influencerHandle === "string" ? influencerHandle : null,
     notes:             typeof notes  === "string" ? notes  : null,
   });
+
+  // A "Someone Else's Gel" sighting of a breaker who's since become a real
+  // linked account is actually THEIR pull — reassigns ownership to them
+  // outright. No-op for every other gel (see maybeClaimGelForBreaker).
+  gel = await maybeClaimGelForBreaker(gel);
 
   // "My own gel" submissions update the remembered City/Country defaults;
   // "someone else's gel" sightings update a separate remembered

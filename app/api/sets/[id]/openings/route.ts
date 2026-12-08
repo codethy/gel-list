@@ -12,6 +12,7 @@ import { authOptions } from "@/app/api/auth/[...nextauth]/route";
 import { prisma } from "@/lib/prisma";
 import { getPacksOpenedSummary, saveProductOpening } from "@/lib/data/productOpenings";
 import { revalidateSetDetailCache } from "@/lib/data/sets";
+import { getLinkedBreakerProfileId } from "@/lib/data/breakerProfiles";
 
 export async function POST(
   req: NextRequest,
@@ -64,6 +65,7 @@ export async function POST(
   // next load needs this too, not just this request's own response.
   revalidateSetDetailCache(setId);
 
-  const summary = await getPacksOpenedSummary(setId, user.id);
+  const breakerProfileId = await getLinkedBreakerProfileId(user.id);
+  const summary = await getPacksOpenedSummary(setId, user.id, breakerProfileId);
   return NextResponse.json({ summary });
 }

@@ -141,9 +141,17 @@ export interface UserPacksOpenedOwn {
 // of getPacksOpenedGlobal (re-fetches the tiny product/pack-kind catalog
 // itself rather than requiring it be threaded in) so the two stay
 // separately callable: the global half is cacheable, this half never is.
+//
+// `breakerProfileId` — a user linked to a BreakerProfile (see
+// BreakerProfile.userId, set via the "Breaker" sign-up flow) additionally
+// sees every BreakerProductOpening (admin-attributed box opening) quantity
+// for that profile folded into their own total here, even with zero
+// ProductOpening rows of their own — see lib/data/breakerClaims.ts's doc
+// comment for the full attribution rule this is part of.
 export async function getUserPacksOpenedOwn(
   setId: string,
-  userId: string | null
+  userId: string | null,
+  breakerProfileId: string | null = null
 ): Promise<UserPacksOpenedOwn> {
   if (!userId) return { ownByProductId: new Map(), ownTotalPacksOpened: 0 };
 
@@ -153,6 +161,7 @@ export async function getUserPacksOpenedOwn(
   });
   if (products.length === 0) return { ownByProductId: new Map(), ownTotalPacksOpened: 0 };
 
+  const productIds = products.map((p) => p.id);
   const packsPerUnitByProductId = new Map(
     products.map((p) => [
       p.id,
@@ -160,16 +169,32 @@ export async function getUserPacksOpenedOwn(
     ])
   );
 
-  const own = await prisma.productOpening.findMany({
-    where:  { userId, setProductId: { in: products.map((p) => p.id) } },
-    select: { setProductId: true, quantity: true, isBreak: true },
-  });
+  const [own, breakerOpenings] = await Promise.all([
+    prisma.productOpening.findMany({
+      where:  { userId, setProductId: { in: productIds } },
+      select: { setProductId: true, quantity: true, isBreak: true },
+    }),
+    breakerProfileId
+      ? prisma.breakerProductOpening.findMany({
+          where:  { breakerProfileId, setProductId: { in: productIds } },
+          select: { setProductId: true, quantity: true },
+        })
+      : Promise.resolve([]),
+  ]);
 
   const ownByProductId = new Map(
     own.map((o) => [o.setProductId, { ownQuantity: o.quantity, ownIsBreak: o.isBreak }])
   );
-  const ownTotalPacksOpened = own.reduce(
-    (sum, o) => sum + o.quantity * (packsPerUnitByProductId.get(o.setProductId) ?? 1),
+  for (const o of breakerOpenings) {
+    const existing = ownByProductId.get(o.setProductId);
+    ownByProductId.set(o.setProductId, {
+      ownQuantity: (existing?.ownQuantity ?? 0) + o.quantity,
+      ownIsBreak:  existing?.ownIsBreak ?? false,
+    });
+  }
+
+  const ownTotalPacksOpened = [...ownByProductId.entries()].reduce(
+    (sum, [setProductId, { ownQuantity }]) => sum + ownQuantity * (packsPerUnitByProductId.get(setProductId) ?? 1),
     0
   );
 
@@ -181,11 +206,12 @@ export async function getUserPacksOpenedOwn(
 // changes needed at those call sites.
 export async function getPacksOpenedSummary(
   setId: string,
-  userId: string | null
+  userId: string | null,
+  breakerProfileId: string | null = null
 ): Promise<SetPacksOpenedSummary> {
   const [global, own] = await Promise.all([
     getPacksOpenedGlobal(setId),
-    getUserPacksOpenedOwn(setId, userId),
+    getUserPacksOpenedOwn(setId, userId, breakerProfileId),
   ]);
 
   return {
@@ -229,19 +255,34 @@ export async function saveProductOpening(
 // Boxes"), not packs, so this still has to multiply through each product's
 // own packsPerUnit (from its ProductPackKind rows) rather than just
 // summing quantity directly — same convention as getPacksOpenedSummary.
-export async function getUserTotalPacksOpened(userId: string): Promise<number> {
-  const openings = await prisma.productOpening.findMany({
-    where:  { userId },
-    select: {
-      quantity:   true,
-      setProduct: { select: { packKinds: { select: { packsCount: true } } } },
-    },
-  });
+// `breakerProfileId` — folds in every BreakerProductOpening (admin-
+// attributed box opening) quantity for a linked BreakerProfile too, across
+// every set — same rule as getUserPacksOpenedOwn's per-set version.
+export async function getUserTotalPacksOpened(userId: string, breakerProfileId: string | null = null): Promise<number> {
+  const [openings, breakerOpenings] = await Promise.all([
+    prisma.productOpening.findMany({
+      where:  { userId },
+      select: {
+        quantity:   true,
+        setProduct: { select: { packKinds: { select: { packsCount: true } } } },
+      },
+    }),
+    breakerProfileId
+      ? prisma.breakerProductOpening.findMany({
+          where:  { breakerProfileId },
+          select: {
+            quantity:   true,
+            setProduct: { select: { packKinds: { select: { packsCount: true } } } },
+          },
+        })
+      : Promise.resolve([]),
+  ]);
 
-  return openings.reduce((sum, o) => {
-    const packsPerUnit = o.setProduct.packKinds.length > 0
-      ? o.setProduct.packKinds.reduce((s, k) => s + k.packsCount, 0)
-      : 1;
-    return sum + o.quantity * packsPerUnit;
-  }, 0);
+  const packsPerUnit = (p: { packKinds: { packsCount: number }[] }) =>
+    p.packKinds.length > 0 ? p.packKinds.reduce((s, k) => s + k.packsCount, 0) : 1;
+
+  return (
+    openings.reduce((sum, o) => sum + o.quantity * packsPerUnit(o.setProduct), 0) +
+    breakerOpenings.reduce((sum, o) => sum + o.quantity * packsPerUnit(o.setProduct), 0)
+  );
 }

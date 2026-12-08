@@ -112,17 +112,37 @@ export async function deleteBreakerProfile(id: string): Promise<boolean> {
 }
 
 // The set-scoped "Breaker's Name" dropdown options for Log a Gel — breakers
-// with at least one attributed opening in THIS set. Mirrored inline inside
-// lib/data/sets.ts's getCachedSetDetail (same query, kept there too so it
-// can share that function's single Promise.all batch) — kept here as well
-// for the admin set-context route (app/api/admin/sets/[id]/route.ts), which
-// AdminEditGelModal reads from.
+// with at least one attributed opening in THIS set, OR (once a breaker is a
+// real linked account — see BreakerProfile.userId) who have personally
+// logged an owned gel or a "Log Your Openings" entry in this set
+// themselves, even with zero admin-attributed openings. Mirrored inline
+// inside lib/data/sets.ts's getCachedSetDetail (same query, kept there too
+// so it can share that function's single Promise.all batch) — kept here as
+// well for the admin set-context route (app/api/admin/sets/[id]/route.ts),
+// which AdminEditGelModal reads from.
 export async function getBreakerOptionsForSet(setId: string): Promise<{ id: string; name: string; country: string }[]> {
   return prisma.breakerProfile.findMany({
-    where:   { productOpenings: { some: { setProduct: { cardSetId: setId } } } },
+    where: {
+      OR: [
+        { productOpenings: { some: { setProduct: { cardSetId: setId } } } },
+        { user: { portfolioCards: { some: { cardSetId: setId, isInHand: true } } } },
+        { user: { productOpenings: { some: { cardSetId: setId } } } },
+      ],
+    },
     select:  { id: true, name: true, country: true },
     orderBy: { name: "asc" },
   });
+}
+
+// This user's linked BreakerProfile, if any — set once, at "Breaker"
+// sign-up onboarding (see app/api/user/onboarding/route.ts). Used
+// everywhere a signed-in viewer's own gels/stats need to additionally
+// include whatever is attributed to their breaker identity (shared gels,
+// BreakerProductOpening quantities, etc. — see lib/data/profile.ts,
+// lib/data/sets.ts, lib/data/productOpenings.ts).
+export async function getLinkedBreakerProfileId(userId: string): Promise<string | null> {
+  const profile = await prisma.breakerProfile.findUnique({ where: { userId }, select: { id: true } });
+  return profile?.id ?? null;
 }
 
 export interface BreakerBreakdown {
@@ -150,8 +170,22 @@ export interface BreakerBreakdown {
 // attributed product opening OR a linked gel (e.g. purely from the
 // exact-name-match backfill at profile-creation time, with no admin
 // product-opening attribution) — either is enough to be worth showing.
+//
+// Once this profile is linked to a real user account (BreakerProfile.userId
+// — see the "Breaker" sign-up flow in app/api/user/onboarding/route.ts),
+// that breaker's own personally-logged owned gels and "Log Your Openings"
+// entries count towards their own profile here too, even with no
+// breakerProfileId tag or admin product-opening attribution at all — see
+// the ownedGelWhere/ownProductOpenings additions below.
 export async function getBreakerBreakdown(breakerProfileId: string): Promise<BreakerBreakdown> {
-  const [openings, gelCounts, oneOfOneCounts] = await Promise.all([
+  const profile = await prisma.breakerProfile.findUnique({ where: { id: breakerProfileId }, select: { userId: true } });
+  const linkedUserId = profile?.userId ?? null;
+
+  const ownedGelWhere = linkedUserId
+    ? { OR: [{ breakerProfileId }, { userId: linkedUserId, isInHand: true }] }
+    : { breakerProfileId };
+
+  const [openings, ownProductOpenings, gelCounts, oneOfOneCounts] = await Promise.all([
     prisma.breakerProductOpening.findMany({
       where:  { breakerProfileId },
       select: {
@@ -165,9 +199,24 @@ export async function getBreakerBreakdown(breakerProfileId: string): Promise<Bre
         },
       },
     }),
+    linkedUserId
+      ? prisma.productOpening.findMany({
+          where:  { userId: linkedUserId },
+          select: {
+            quantity: true,
+            setProduct: {
+              select: {
+                productType:      true,
+                productTypeOther: true,
+                cardSet: { select: { id: true, name: true, category: true, subCategory: true } },
+              },
+            },
+          },
+        })
+      : Promise.resolve([]),
     prisma.portfolioCard.groupBy({
       by:     ["cardSetId"],
-      where:  { breakerProfileId },
+      where:  ownedGelWhere,
       _count: { _all: true },
     }),
     // ONE_OF_ONE is a real CardTier value — every true 1/1 card carries it
@@ -175,7 +224,7 @@ export async function getBreakerBreakdown(breakerProfileId: string): Promise<Bre
     // not heuristic, count.
     prisma.portfolioCard.groupBy({
       by:     ["cardSetId"],
-      where:  { breakerProfileId, checklistCard: { cardTier: "ONE_OF_ONE" } },
+      where:  { ...ownedGelWhere, checklistCard: { cardTier: "ONE_OF_ONE" } },
       _count: { _all: true },
     }),
   ]);
@@ -187,7 +236,7 @@ export async function getBreakerBreakdown(breakerProfileId: string): Promise<Bre
     string,
     { setId: string; setName: string; category: string; subCategory: string; productTotals: Map<string, number> }
   >();
-  for (const o of openings) {
+  for (const o of [...openings, ...ownProductOpenings]) {
     const cs = o.setProduct.cardSet;
     const entry = setMap.get(cs.id) ?? {
       setId: cs.id, setName: cs.name, category: String(cs.category), subCategory: cs.subCategory,

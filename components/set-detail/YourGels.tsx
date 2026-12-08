@@ -113,6 +113,10 @@ interface YourGelsProps {
   // Drives the "See All Your Gels" link below — /profile/gels filtered to
   // just this set.
   setId: string;
+  // The signed-in viewer's own user id — a gel whose own userId differs
+  // (shared in via a linked BreakerProfile, see GelEntry.userId) is
+  // rendered view-only, since it isn't really theirs to edit/delete.
+  viewerUserId?: string;
   onAddGelClick: () => void; // callback to open the Add Gel modal
   onEditGel: (gel: GelEntry) => void; // callback to open the Add Gel modal in edit mode
   onDeleteGel: (gelId: string) => Promise<void>; // performs the delete + removes it from state
@@ -541,7 +545,7 @@ function EmptyGelsState({ onAddGelClick }: { onAddGelClick: () => void }) {
 
 // ─── COMPONENT ────────────────────────────────────────────────────────────────
 
-export default function YourGels({ gels, allGels, pinnedIds, maxDisplay, setId, onAddGelClick, onEditGel, onDeleteGel, onSetPinnedIds }: YourGelsProps) {
+export default function YourGels({ gels, allGels, pinnedIds, maxDisplay, setId, viewerUserId, onAddGelClick, onEditGel, onDeleteGel, onSetPinnedIds }: YourGelsProps) {
   const [imageTarget, setImageTarget] = useState<CardImageTarget | null>(null);
   const [manageOpen, setManageOpen]   = useState(false);
   const canCustomize = allGels.length > maxDisplay;
@@ -610,9 +614,21 @@ export default function YourGels({ gels, allGels, pinnedIds, maxDisplay, setId, 
             key="grid"
             className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3"
           >
-            {gels.map((gel, i) => (
-              <GelCard key={gel.id} gel={gel} index={i} onEdit={onEditGel} onDelete={onDeleteGel} onOpenImage={setImageTarget} />
-            ))}
+            {gels.map((gel, i) => {
+              // Undefined userId (shouldn't happen now that every source
+              // populates it) defaults to "own", preserving old behavior.
+              const isOwnGel = gel.userId === undefined || gel.userId === viewerUserId;
+              return (
+                <GelCard
+                  key={gel.id}
+                  gel={gel}
+                  index={i}
+                  onEdit={isOwnGel ? onEditGel : undefined}
+                  onDelete={isOwnGel ? onDeleteGel : undefined}
+                  onOpenImage={setImageTarget}
+                />
+              );
+            })}
           </motion.div>
         )}
       </AnimatePresence>
