@@ -68,6 +68,8 @@ export default async function PublicProfilePage({ params }: PageProps) {
             initialBio={user.bio}
             email={null}
             memberSince={memberSince}
+            userType={user.userType}
+            initialLinks={user.links}
             editable={false}
           />
 

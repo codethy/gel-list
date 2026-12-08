@@ -19,6 +19,7 @@ import { useSession } from "next-auth/react";
 import { useUploadThing } from "@/lib/uploadthing";
 import { isHeicFile, convertHeicToJpeg } from "@/components/set-detail/AddGelModal";
 import { getInitials } from "@/lib/initials";
+import { getLinkKeysForUserType, getUserTypeLabel, LINK_FIELD_LABELS, type UserLinks } from "@/lib/userTypes";
 
 const NAME_MIN_LENGTH = 3;
 const NAME_MAX_LENGTH = 30;
@@ -38,6 +39,12 @@ interface ProfileAccountCardProps {
   initialBio:          string | null;
   email:               string | null;
   memberSince:         string | null;
+  // Chosen once, during first-sign-in onboarding (see
+  // components/NameSetupModal.tsx) — null for every account that existed
+  // before this field did. Drives the role tag in the top-left corner and
+  // which of the 6 possible Links fields are offered below.
+  userType: string | null;
+  initialLinks: UserLinks;
   // false on the public /u/[handle] view — hides the avatar upload/remove
   // controls and the name/handle edit control. Defaults to true (the
   // signed-in user's own /profile).
@@ -55,15 +62,27 @@ export default function ProfileAccountCard({
   initialBio,
   email,
   memberSince,
+  userType,
+  initialLinks,
   editable = true,
   isAdmin = false,
 }: ProfileAccountCardProps) {
   const router = useRouter();
   const { update: updateSession } = useSession();
 
+  const isBreaker = userType === "BREAKER";
+  const roleLabel = getUserTypeLabel(userType);
+  const linkKeys = getLinkKeysForUserType(userType);
+
   const [name, setName]                 = useState(initialName);
   const [handle, setHandle]             = useState(initialHandle);
   const [profileImage, setProfileImage] = useState(initialProfileImage);
+
+  const [links, setLinks]               = useState<UserLinks>(initialLinks);
+  const [linksEditing, setLinksEditing] = useState(false);
+  const [linksInput, setLinksInput]     = useState<UserLinks>(initialLinks);
+  const [savingLinks, setSavingLinks]   = useState(false);
+  const [linksError, setLinksError]     = useState<string | null>(null);
 
   const [editing, setEditing]   = useState(false);
   const [nameInput, setNameInput]     = useState(initialName);
@@ -292,9 +311,61 @@ export default function ProfileAccountCard({
     }
   }
 
+  // ── Links edit ───────────────────────────────────────────────────────────
+  function openLinksEdit() {
+    setLinksInput(links);
+    setLinksError(null);
+    setLinksEditing(true);
+  }
+
+  function cancelLinksEdit() {
+    setLinksEditing(false);
+    setLinksError(null);
+  }
+
+  async function handleSaveLinks(e: React.FormEvent) {
+    e.preventDefault();
+    setLinksError(null);
+
+    const body: UserLinks = {};
+    for (const key of linkKeys) body[key] = (linksInput[key] ?? "").trim();
+
+    setSavingLinks(true);
+    try {
+      const res = await fetch("/api/user/links", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setLinksError(data.error ?? "Something went wrong. Please try again.");
+        return;
+      }
+      const saved = await res.json();
+      setLinks(saved);
+      setLinksEditing(false);
+      router.refresh();
+    } finally {
+      setSavingLinks(false);
+    }
+  }
+
+  const hasAnyLink = linkKeys.some((key) => links[key]);
+
   return (
     <>
-    <div className="w-full sm:w-[340px] shrink-0 rounded-xl border border-slate-700/50 bg-slate-800/60 px-8 py-7 flex flex-col items-center justify-between gap-6">
+    <div className="relative w-full sm:w-[700px] shrink-0 rounded-xl border border-slate-700/50 bg-slate-800/60 flex flex-col sm:flex-row">
+      {/* Role tag — only shown once a role has been chosen (see
+          User.userType); every account from before this feature existed
+          has none, and shows nothing here. */}
+      {roleLabel && (
+        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-slate-900/80 border border-slate-600/60 text-[10px] font-semibold text-slate-300 uppercase tracking-wider">
+          {roleLabel}
+        </span>
+      )}
+
+      <div className="w-full sm:w-[340px] shrink-0 px-8 py-7 flex flex-col items-center justify-between gap-6">
       <div className="flex flex-col items-center gap-4">
         {/* Avatar */}
         <div className="relative group">
@@ -424,7 +495,7 @@ export default function ProfileAccountCard({
           <div className="flex flex-col items-center gap-1 text-center">
             <div className="flex items-center gap-2">
               <p className="text-xl font-bold text-white">{name}</p>
-              {editable && (
+              {editable && (isAdmin || !isBreaker) && (
                 <button
                   type="button"
                   onClick={openEdit}
@@ -514,6 +585,93 @@ export default function ProfileAccountCard({
             </div>
           )}
         </div>
+      </div>
+      </div>
+
+      {/* Divider between the account info and Links — vertical on sm+,
+          horizontal above Links once it wraps below on mobile. */}
+      <div className="hidden sm:block w-px bg-slate-700/50 my-7" />
+      <div className="sm:hidden h-px bg-slate-700/50 mx-8" />
+
+      {/* Links — every user has this section regardless of role; which
+          fields are offered depends on userType (see
+          getLinkKeysForUserType). Populated links only in view mode (see
+          hasAnyLink); every offered field becomes an input in edit mode so
+          the owner can fill in any of them. */}
+      <div className="w-full sm:w-[340px] shrink-0 px-8 py-7 flex flex-col gap-3">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Links</span>
+          {editable && !linksEditing && (
+            <button
+              type="button"
+              onClick={openLinksEdit}
+              title="Edit links"
+              className="text-slate-500 hover:text-white transition-colors text-sm"
+            >
+              ✎
+            </button>
+          )}
+        </div>
+
+        {linksEditing ? (
+          <form onSubmit={handleSaveLinks} className="flex flex-col gap-2.5">
+            {linkKeys.map((key) => (
+              <div key={key} className="flex flex-col gap-1">
+                <label className="text-[11px] text-slate-500">{LINK_FIELD_LABELS[key]}</label>
+                <input
+                  value={linksInput[key] ?? ""}
+                  onChange={(e) => setLinksInput((prev) => ({ ...prev, [key]: e.target.value }))}
+                  placeholder="https://..."
+                  className="w-full bg-slate-900/60 border border-slate-700/50 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-slate-500 transition-colors"
+                />
+              </div>
+            ))}
+
+            {linksError && <p className="text-xs text-red-400">{linksError}</p>}
+
+            <div className="flex items-center gap-2 w-full mt-1">
+              <button
+                type="button"
+                onClick={cancelLinksEdit}
+                disabled={savingLinks}
+                className="flex-1 text-xs font-medium text-slate-400 hover:text-white border border-slate-700/50 rounded-lg py-1.5 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingLinks}
+                className="flex-1 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg py-1.5 transition-colors disabled:opacity-50"
+              >
+                {savingLinks ? "Saving…" : "Save"}
+              </button>
+            </div>
+          </form>
+        ) : (
+          hasAnyLink && (
+            <div className="flex flex-col gap-2 text-sm">
+              {linkKeys
+                .filter((key) => links[key])
+                .map((key) => {
+                  const url = links[key] as string;
+                  const href = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+                  return (
+                    <div key={key} className="flex flex-col gap-0.5 min-w-0">
+                      <span className="text-[11px] text-slate-500">{LINK_FIELD_LABELS[key]}</span>
+                      <a
+                        href={href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-sm text-blue-400 hover:text-blue-300 hover:underline underline-offset-2 transition-colors truncate"
+                      >
+                        {url}
+                      </a>
+                    </div>
+                  );
+                })}
+            </div>
+          )
+        )}
       </div>
     </div>
 

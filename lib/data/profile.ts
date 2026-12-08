@@ -15,6 +15,15 @@ export interface PublicProfileUser {
   profileImage: string | null;
   bio:          string | null;
   createdAt:    Date;
+  userType:     string | null;
+  links: {
+    instagram:    string | null;
+    youtube:      string | null;
+    ebay:         string | null;
+    website:      string | null;
+    whatnot:      string | null;
+    fanaticsLive: string | null;
+  };
 }
 
 // Resolves a @handle (from the /u/[handle] URL) to the user it belongs to.
@@ -23,10 +32,20 @@ export interface PublicProfileUser {
 export async function getUserByHandle(handle: string): Promise<PublicProfileUser | null> {
   const user = await prisma.user.findUnique({
     where:  { handle },
-    select: { id: true, name: true, handle: true, profileImage: true, bio: true, createdAt: true },
+    select: {
+      id: true, name: true, handle: true, profileImage: true, bio: true, createdAt: true, userType: true,
+      linkInstagram: true, linkYouTube: true, linkEbay: true, linkWebsite: true, linkWhatnot: true, linkFanaticsLive: true,
+    },
   });
   if (!user || !user.handle) return null;
-  return { id: user.id, name: user.name ?? "A user", handle: user.handle, profileImage: user.profileImage, bio: user.bio, createdAt: user.createdAt };
+  return {
+    id: user.id, name: user.name ?? "A user", handle: user.handle, profileImage: user.profileImage,
+    bio: user.bio, createdAt: user.createdAt, userType: user.userType,
+    links: {
+      instagram: user.linkInstagram, youtube: user.linkYouTube, ebay: user.linkEbay,
+      website: user.linkWebsite, whatnot: user.linkWhatnot, fanaticsLive: user.linkFanaticsLive,
+    },
+  };
 }
 
 const portfolioCardSelect = {

@@ -78,6 +78,25 @@ model User {
   // since `handle` already disambiguates users with the same name.
   hasCustomName Boolean @default(false)
 
+  // Chosen alongside the display name in the same first-sign-in flow (see
+  // components/NameSetupModal.tsx) — null for every account created before
+  // this field existed, and for anyone who closes the app before finishing
+  // onboarding. Drives which "Links" fields show on the profile page (see
+  // lib/userTypes.ts) and the small role tag on ProfileAccountCard.
+  userType UserType?
+
+  // Optional social/storefront links shown in the profile page's "Links"
+  // section — which of these are offered to fill in depends on userType
+  // (see LINKS_BY_USER_TYPE in lib/userTypes.ts). Stored as plain optional
+  // columns rather than a child table since there are only ever 6 of them
+  // and every user shares the same 6 slots regardless of role.
+  linkInstagram    String? @db.VarChar(300)
+  linkYouTube      String? @db.VarChar(300)
+  linkEbay         String? @db.VarChar(300)
+  linkWebsite      String? @db.VarChar(300)
+  linkWhatnot      String? @db.VarChar(300)
+  linkFanaticsLive String? @db.VarChar(300)
+
   // Developer-only access to /admin/gels — set by hand via prisma/make-admin.ts,
   // there is no in-app way to grant this.
   isAdmin Boolean @default(false)
@@ -123,6 +142,13 @@ model User {
   filedDuplicateFiles DuplicateGelFile[] @relation("DuplicateFiledBy")
   notifications       Notification[]
   eqlResults          EqlResult[]
+  breakerProfile      BreakerProfile?
+}
+
+enum UserType {
+  COLLECTOR
+  BREAKER
+  CONTENT_CREATOR
 }
 
 // ─── TAXONOMY ───────────────────────────────────────────────────────────────
@@ -212,15 +238,15 @@ model CardSet {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  checklistCards    ChecklistCard[]
-  portfolioCards    PortfolioCard[]
-  ripSessions       RipSession[]
-  products          SetProduct[]
-  featuredOn        HomepageFeaturedSet[]
-  productOpenings   ProductOpening[]
-  yourGelsPins      YourGelsPin[]
-  eqlSet            EqlSet?
-  purchaseLocations SetPurchaseLocation[]
+  checklistCards        ChecklistCard[]
+  portfolioCards        PortfolioCard[]
+  ripSessions           RipSession[]
+  products              SetProduct[]
+  featuredOn            HomepageFeaturedSet[]
+  productOpenings       ProductOpening[]
+  yourGelsPins          YourGelsPin[]
+  eqlSet                EqlSet?
+  purchaseLocations     SetPurchaseLocation[]
   missingChecklistCards MissingChecklistCard[]
 }
 
@@ -460,13 +486,13 @@ model SetPurchaseLocation {
 // found. Deliberately not a ChecklistCard itself — that table is reserved
 // for cards that are actually in the checklist.
 model MissingChecklistCard {
-  id         String   @id @default(cuid())
+  id         String    @id @default(cuid())
   cardSetId  String
   cardNumber String
   playerName String
   team       String?
-  isResolved Boolean  @default(false)
-  createdAt  DateTime @default(now())
+  isResolved Boolean   @default(false)
+  createdAt  DateTime  @default(now())
   resolvedAt DateTime?
 
   cardSet CardSet @relation(fields: [cardSetId], references: [id], onDelete: Cascade)
@@ -488,6 +514,14 @@ model BreakerProfile {
   isOfficialToppsPartner Boolean  @default(false)
   createdAt              DateTime @default(now())
   updatedAt              DateTime @updatedAt
+
+  // Set when this profile was claimed by a user picking (or typing) it
+  // during the "Breaker" sign-up onboarding flow — see
+  // app/api/user/onboarding/route.ts. Still nullable: every profile the
+  // admin creates by hand (the usual path, pre-dating this field) has no
+  // linked account, and never needs one.
+  userId String? @unique
+  user   User?   @relation(fields: [userId], references: [id])
 
   productOpenings BreakerProductOpening[]
   gels            PortfolioCard[]

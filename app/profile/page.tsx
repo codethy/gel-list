@@ -34,7 +34,10 @@ export default async function ProfilePage() {
   const [user, stats, favorites, allGels] = await Promise.all([
     prisma.user.findUnique({
       where:  { id: userId },
-      select: { createdAt: true, name: true, handle: true, profileImage: true, email: true, bio: true, isAdmin: true },
+      select: {
+        createdAt: true, name: true, handle: true, profileImage: true, email: true, bio: true, isAdmin: true,
+        userType: true, linkInstagram: true, linkYouTube: true, linkEbay: true, linkWebsite: true, linkWhatnot: true, linkFanaticsLive: true,
+      },
     }),
     getProfileStats(userId),
     getFavoriteGels(userId),
@@ -67,6 +70,15 @@ export default async function ProfilePage() {
             email={user?.email ?? session.user.email ?? null}
             memberSince={memberSince ?? null}
             isAdmin={user?.isAdmin ?? false}
+            userType={user?.userType ?? null}
+            initialLinks={{
+              instagram:    user?.linkInstagram ?? null,
+              youtube:      user?.linkYouTube ?? null,
+              ebay:         user?.linkEbay ?? null,
+              website:      user?.linkWebsite ?? null,
+              whatnot:      user?.linkWhatnot ?? null,
+              fanaticsLive: user?.linkFanaticsLive ?? null,
+            }}
           />
 
           <div className="flex flex-col gap-3 w-full sm:w-[240px]">
