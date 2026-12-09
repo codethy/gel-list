@@ -494,32 +494,37 @@ async function main() {
   const cards: any[] = [];
   const parseErrors: string[] = [];
 
-  // Tracks every (cardNumber, parallel) key seen so far, alongside which row
-  // it first appeared on. This is the same pair the database's own
-  // `@@unique([cardSetId, cardNumber, parallel])` constraint protects — but
-  // checking it here, ourselves, is necessary rather than just relying on
-  // that constraint: the insert below uses `skipDuplicates: true`, which
-  // means a genuine spreadsheet mistake (e.g. two rows both numbered "12"
-  // with no parallel) would just vanish with no error at all. Worse, when
-  // `parallel` is blank on both rows, Postgres treats NULL as never equal to
-  // NULL, so the unique constraint doesn't even consider those two rows a
-  // conflict — they'd both insert silently, invisibly inflating the set's
-  // card count. Catching this in-memory, before anything is written, is the
-  // only way to actually surface it.
+  // Tracks every (cardNumber, parallel, variationName) key seen so far,
+  // alongside which row it first appeared on — the same triple the
+  // database's own `@@unique([cardSetId, cardNumber, parallel,
+  // variationName])` constraint protects (variationName is part of that key
+  // specifically so two genuinely different inserts can share the same
+  // parallel name under the same cardNumber — e.g. Topps Chrome "Image
+  // Variation" chase cards routinely reuse a base parallel's exact
+  // cardNumber+parallel pair (same player, same "SuperFractor"), told apart
+  // from the base card by variationName alone, which must stay untouched
+  // rather than get folded into parallel). Checking this in-memory,
+  // ourselves, is still necessary rather than just relying on that
+  // constraint: the insert below uses `skipDuplicates: true`, which means a
+  // genuine spreadsheet mistake (e.g. two rows both numbered "12" with no
+  // parallel and no variationName) would just vanish with no error at all.
+  // Worse, when every field in the triple is blank, Postgres treats NULL as
+  // never equal to NULL, so the unique constraint doesn't even consider
+  // those two rows a conflict — they'd both insert silently, invisibly
+  // inflating the set's card count. Catching this in-memory, before
+  // anything is written, is the only way to actually surface it.
   const seenKeys = new Map<string, { rowNum: number; playerName: string }>();
 
-  // A (cardNumber, parallel) collision doesn't always mean "the same
-  // physical card listed twice" — e.g. Topps Chrome "Image Variation" chase
-  // cards routinely reuse a base parallel's exact cardNumber+parallel pair
-  // (same player, same "SuperFractor"), and alphanumeric codes generated
-  // from player initials (e.g. "CCA-JT") can coincidentally collide between
-  // two totally unrelated cards. Rather than silently dropping a real card,
-  // a colliding row gets its own `parallel` value disambiguated — appending
-  // variationName first (distinguishes "Image Variation"/"Denim Tear" from
-  // the base parallel), then playerName too if that still collides (handles
-  // the initials-collision case, where variationName can be identical on
-  // both sides) — only ever touching the row that lost the collision, never
-  // the first-seen one. `usedParallelKeys` tracks every (cardNumber, final
+  // A true (cardNumber, parallel, variationName) collision doesn't always
+  // mean "the same physical card listed twice" — alphanumeric codes
+  // generated from player initials (e.g. "CCA-JT") can coincidentally
+  // collide between two totally unrelated cards sharing the same insert
+  // name. Rather than silently dropping a real card, a colliding row gets
+  // its own `parallel` value disambiguated — appending variationName first,
+  // then playerName too if that still collides (handles the initials-
+  // collision case, where variationName can be identical on both sides) —
+  // only ever touching the row that lost the collision, never the
+  // first-seen one. `usedParallelKeys` tracks every (cardNumber, final
   // parallel) pair actually about to be inserted, so a synthesized value
   // can never collide with another real or synthesized one either.
   const usedParallelKeys = new Set<string>();
@@ -583,11 +588,16 @@ async function main() {
     const variationName = cols.variationName ? parseString(row[cols.variationName]) : null;
     const team          = cols.team          ? parseString(row[cols.team])           : null;
 
-    // ── Check for a duplicate (cardNumber, parallel) pair ───────────────────
-    // "" (rather than null) as the no-parallel sentinel so two blank-parallel
-    // rows are correctly treated as colliding here, even though Postgres's
-    // NULL semantics wouldn't catch that at the database level.
-    const dedupeKey = `${cardNumber}::${parallel ?? ""}`;
+    // ── Check for a duplicate (cardNumber, parallel, variationName) triple ──
+    // "" (rather than null) as the blank-field sentinel so two rows blank in
+    // the same fields are correctly treated as colliding here, even though
+    // Postgres's NULL semantics wouldn't catch that at the database level.
+    // variationName is part of this key (not just cardNumber+parallel) so a
+    // card that legitimately reuses its base parallel under a different
+    // variationName — e.g. an "Image Variation" chase sharing its base
+    // card's exact cardNumber+parallel — is never treated as a collision at
+    // all, and never gets variationName folded into its parallel.
+    const dedupeKey = `${cardNumber}::${parallel ?? ""}::${variationName ?? ""}`;
     const firstSeen = seenKeys.get(dedupeKey);
     let finalParallel = parallel;
     if (firstSeen) {
