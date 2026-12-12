@@ -6,7 +6,9 @@ import { useSearchParams } from "next/navigation";
 import Sidebar, { TAXONOMY, SidebarFilters } from "@/components/Sidebar";
 import { SetCard, SkeletonCard, type SetItem } from "@/components/SetCard";
 import SeeAllLink from "@/components/SeeAllLink";
+import HeroGelCarousel from "@/components/HeroGelCarousel";
 import { categoryToSlug } from "@/lib/taxonomy";
+import type { HeroGel } from "@/lib/data/homepageGels";
 
 // ─── Category display config ─────────────────────────────────────────────────
 const CATEGORY_ORDER = ["SPORTS", "ENTERTAINMENT", "TCG"] as const;
@@ -26,7 +28,7 @@ const CATEGORY_LABELS: Record<string, string> = {
 // 4rem, plus a little breathing room) once scrolled to. Kept deliberately
 // short (compact padding, no sub-copy) so a normal laptop viewport still
 // shows part of the first row of set cards below without scrolling.
-function HomeHero() {
+function HomeHero({ heroGels }: { heroGels: HeroGel[] }) {
   function handleStartTracking() {
     document.getElementById("browse-sets")?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
@@ -37,6 +39,19 @@ function HomeHero() {
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-black text-white tracking-tight leading-tight">
           Every Chase. Every Pull.
         </h1>
+      </div>
+
+      {/* Admin-curated showcase of notable logged gels (see
+          /admin/homepage-gels) — gets its own wider wrapper, independent of
+          the max-w-2xl text column above/below, since 5 full bubbles plus
+          two half-peeks needs real width on desktop. */}
+      {heroGels.length > 0 && (
+        <div className="max-w-5xl mx-auto mt-6">
+          <HeroGelCarousel gels={heroGels} />
+        </div>
+      )}
+
+      <div className="max-w-2xl mx-auto text-center">
         {/* Same "label + small chevron" format as the "See full breakdown"
             button below (SetHeader.tsx) — arrow points down here (toward
             the Browse Sets section it scrolls to) instead of right. Kept
@@ -46,7 +61,7 @@ function HomeHero() {
         <button
           type="button"
           onClick={handleStartTracking}
-          className="mt-5 inline-flex items-center gap-1.5 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-base font-semibold transition-colors duration-150 shadow-lg shadow-blue-900/30"
+          className="mt-6 inline-flex items-center gap-1.5 px-6 py-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-base font-semibold transition-colors duration-150 shadow-lg shadow-blue-900/30"
         >
           Start Tracking
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -417,10 +432,16 @@ function HomeContent({ initialFeaturedSets }: { initialFeaturedSets: Record<stri
   );
 }
 
-export default function HomePageClient({ initialFeaturedSets }: { initialFeaturedSets: Record<string, SetItem[]> }) {
+export default function HomePageClient({
+  initialFeaturedSets,
+  heroGels,
+}: {
+  initialFeaturedSets: Record<string, SetItem[]>;
+  heroGels: HeroGel[];
+}) {
   return (
     <>
-      <HomeHero />
+      <HomeHero heroGels={heroGels} />
       <Suspense>
         <HomeContent initialFeaturedSets={initialFeaturedSets} />
       </Suspense>

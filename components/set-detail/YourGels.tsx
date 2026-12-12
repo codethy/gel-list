@@ -127,7 +127,7 @@ interface YourGelsProps {
 
 // ─── CARD TYPE BADGE ─────────────────────────────────────────────────────────
 
-function CardTypeBadge({ type }: { type: string }) {
+export function CardTypeBadge({ type }: { type: string }) {
   const colorMap: Record<string, string> = {
     AUTO: "bg-blue-500/20 text-blue-300 border-blue-500/30",
     RELIC: "bg-amber-500/20 text-amber-300 border-amber-500/30",

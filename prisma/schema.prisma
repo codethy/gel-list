@@ -282,6 +282,22 @@ model HomepageFeaturedSet {
   @@index([category, order])
 }
 
+// Admin-curated selection of individual logged gels shown in the home
+// page hero's carousel (up to MAX_FEATURED_GELS — see
+// lib/data/homepageGels.ts). Points at a PortfolioCard directly (not a
+// CardSet) since this showcases specific notable pulls, not whole sets.
+// Managed from /admin/homepage-gels.
+model HomepageFeaturedGel {
+  id              String   @id @default(cuid())
+  portfolioCardId String   @unique
+  order           Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  portfolioCard PortfolioCard @relation(fields: [portfolioCardId], references: [id], onDelete: Cascade)
+
+  @@index([order])
+}
+
 // ─── CARD TAXONOMY (CardCategory / CardTier) ─────────────────────────────────
 // ChecklistCard (below) is the single canonical "card catalog" table for a
 // set. The CardTemplate model that used to sit alongside it has been removed
@@ -771,6 +787,7 @@ model PortfolioCard {
   yourGelsPinnedBy        YourGelsPin[]
   duplicateFileAsFiled    DuplicateGelFile? @relation("DuplicateFiledGel")
   duplicateFileAsExisting DuplicateGelFile? @relation("DuplicateExistingGel")
+  featuredOnHomepage      HomepageFeaturedGel?
 
   @@index([breakerProfileId])
 }

@@ -17,6 +17,7 @@
 
 import type { Metadata } from "next";
 import { getFeaturedSetsByCategory } from "@/lib/data/homepage";
+import { getHeroGels } from "@/lib/data/homepageGels";
 import HomePageClient from "@/components/HomePageClient";
 
 export const metadata: Metadata = {
@@ -26,6 +27,9 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const initialFeaturedSets = await getFeaturedSetsByCategory();
-  return <HomePageClient initialFeaturedSets={initialFeaturedSets} />;
+  const [initialFeaturedSets, heroGels] = await Promise.all([
+    getFeaturedSetsByCategory(),
+    getHeroGels(),
+  ]);
+  return <HomePageClient initialFeaturedSets={initialFeaturedSets} heroGels={heroGels} />;
 }

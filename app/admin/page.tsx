@@ -75,6 +75,14 @@ export default async function AdminHomePage() {
         </Link>
 
         <Link
+          href="/admin/homepage-gels"
+          className="block rounded-xl bg-slate-800/60 border border-slate-700/50 px-5 py-4 mb-4 hover:border-slate-500 transition-colors"
+        >
+          <p className="font-semibold text-white">Homepage Gels Display</p>
+          <p className="text-sm text-slate-400">Choose and reorder which logged gels appear in the home page hero&apos;s carousel.</p>
+        </Link>
+
+        <Link
           href="/admin/about"
           className="block rounded-xl bg-slate-800/60 border border-slate-700/50 px-5 py-4 mb-4 hover:border-slate-500 transition-colors"
         >
