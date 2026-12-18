@@ -43,10 +43,11 @@ function HomeHero({ heroGels }: { heroGels: HeroGel[] }) {
 
       {/* Admin-curated showcase of notable logged gels (see
           /admin/homepage-gels) — gets its own wider wrapper, independent of
-          the max-w-2xl text column above/below, since 5 full bubbles plus
-          two half-peeks needs real width on desktop. */}
+          the max-w-2xl text column above/below. Bubbles are full "Recent
+          Pulls"-sized GelCards, so this needs as much room as that
+          feature's own container (SetDetailClient.tsx's max-w-7xl). */}
       {heroGels.length > 0 && (
-        <div className="max-w-5xl mx-auto mt-6">
+        <div className="max-w-7xl mx-auto mt-6">
           <HeroGelCarousel gels={heroGels} />
         </div>
       )}

@@ -9,6 +9,7 @@
 import { unstable_cache, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
+import { portfolioCardRowSelect, shapeRawPortfolioCard, type ShapedGel } from "@/lib/data/gels";
 
 export const MAX_FEATURED_GELS = 18;
 
@@ -18,39 +19,21 @@ const HOMEPAGE_FEATURED_GELS_TAG = "homepage-featured-gels";
 
 // ─── Public carousel ────────────────────────────────────────────────────────
 
-// Deliberately minimal — no isVerified, isInHand, loggedByName/Handle, or
-// userId: the hero carousel must never show the "Verified"/"Own Gel"/
-// "Someone Else's" tags or the logging user's name (explicit requirement).
-export interface HeroGel {
-  id:                string; // portfolioCardId — used as the React key
-  cardFrontImageUrl: string | null;
-  serialNumber:      number | null;
-  printRun:          number | null;
-  playerName:        string; // alt text only, not rendered as a label
-  cardType:          string;
-}
-
-const heroGelSelect = {
-  id:                true,
-  cardFrontImageUrl: true,
-  serialNumber:      true,
-  checklistCard: {
-    select: { playerName: true, cardCategory: true, printRun: true },
-  },
-} as const;
-
-type HeroGelRow = Prisma.PortfolioCardGetPayload<{ select: typeof heroGelSelect }>;
-
-function shapeHeroGel(row: HeroGelRow): HeroGel {
-  return {
-    id:                row.id,
-    cardFrontImageUrl: row.cardFrontImageUrl,
-    serialNumber:      row.serialNumber,
-    printRun:          row.checklistCard.printRun,
-    playerName:        row.checklistCard.playerName,
-    cardType:          row.checklistCard.cardCategory,
-  };
-}
+// The hero carousel reuses the same GelCard/CardImageModal components as
+// "Recent Pulls" (same size, same click-to-enlarge popup), so it needs the
+// full ShapedGel shape — not a minimal custom one. The only thing kept out
+// on purpose is loggedByName/loggedByHandle (left undefined below): GelCard
+// and CardImageModal both gate the "Own Gel"/"Someone Else's" tag, the
+// logged-by username pill, and the "Claim this card" button on that single
+// field being truthy, so simply never setting it hides all three for free
+// — no changes needed to either shared component. duplicateFlag is
+// narrowed from ShapedGel's plain `string` to the literal union GelEntry
+// (components/set-detail/YourGels.tsx) expects; the value itself always was
+// one of these four, this just re-asserts that at the type level without
+// importing a type from a "use client" component into this server module.
+export type HeroGel = Omit<ShapedGel, "duplicateFlag"> & {
+  duplicateFlag: "NONE" | "PENDING" | "VERIFIED_DUPLICATE" | "CLAIMING";
+};
 
 // Up to MAX_FEATURED_GELS gels, in the admin's chosen order — what the home
 // page hero renders. Cached: read on every home page visit but only ever
@@ -61,9 +44,9 @@ export const getHeroGels = unstable_cache(
   async (): Promise<HeroGel[]> => {
     const rows = await prisma.homepageFeaturedGel.findMany({
       orderBy: { order: "asc" },
-      select:  { portfolioCard: { select: heroGelSelect } },
+      select:  { portfolioCard: { select: portfolioCardRowSelect } },
     });
-    return rows.map((r) => shapeHeroGel(r.portfolioCard));
+    return rows.map((r) => shapeRawPortfolioCard(r.portfolioCard) as HeroGel);
   },
   ["homepage-featured-gels"],
   { tags: [HOMEPAGE_FEATURED_GELS_TAG], revalidate: CACHE_REVALIDATE_SECONDS }
