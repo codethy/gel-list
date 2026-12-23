@@ -219,7 +219,9 @@ export interface PlayerSubtitleSource {
 //   - just the parallel (+ print run) when there's no variation name, e.g. "Purple /99"
 //   - variation name (+ print run) when there's no parallel, e.g. "Clay Court Masters /25",
 //     or just "Mirrored" for a Case Hit with no print run
-//   - nothing when the card has neither
+//   - just the print run when there's neither a parallel nor a variation
+//     name, e.g. a numbered base card: "/99"
+//   - nothing when the card has none of the three
 export function playerSubtitle(row: PlayerSubtitleSource): string | null {
   const printRunSuffix = row.printRun ? ` /${row.printRun}` : "";
 
@@ -231,6 +233,9 @@ export function playerSubtitle(row: PlayerSubtitleSource): string | null {
   }
   if (row.variationName) {
     return `${row.variationName}${printRunSuffix}`;
+  }
+  if (row.printRun) {
+    return `/${row.printRun}`;
   }
   return null;
 }
